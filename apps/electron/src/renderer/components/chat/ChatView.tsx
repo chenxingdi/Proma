@@ -757,8 +757,19 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
         </div>
       </div>
 
-      {/* 全局 Chat 记忆侧栏：所有会话共享，与提示词侧栏并列 */}
-      {chatMemoryPanelOpen && <ChatMemoryPanel />}
+      {/* 全局 Chat 记忆侧栏：所有会话共享，与提示词侧栏并列。
+          外层容器常驻，用宽度过渡 + 内容淡入实现从右侧拉出抽屉的丝滑感。 */}
+      <div className={cn(
+        'relative flex-shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden titlebar-drag-region',
+        chatMemoryPanelOpen ? 'w-[300px] border-l' : 'w-10'
+      )}>
+        <div className={cn(
+          'w-[300px] h-full transition-opacity duration-200 titlebar-no-drag',
+          chatMemoryPanelOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        )}>
+          <ChatMemoryPanel />
+        </div>
+      </div>
     </div>
   )
 }

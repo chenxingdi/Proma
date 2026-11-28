@@ -10,7 +10,7 @@
 import * as React from 'react'
 import { useAtom } from 'jotai'
 import { toast } from 'sonner'
-import { Brain, Loader2, Plus, Save, Trash2, X } from 'lucide-react'
+import { Brain, Loader2, Plus, Save, X } from 'lucide-react'
 import {
   CHAT_MEMORY_SECTIONS,
   MAX_CHAT_MEMORY_CONTENT_LENGTH,
@@ -143,19 +143,11 @@ export function ChatMemoryPanel(): React.ReactElement {
     setEntryDraft('')
   }, [entryDraft, currentEntries, selectedSection, applyContent])
 
-  const handleDeleteEntry = React.useCallback((entry: string): void => {
-    const entries = currentEntries.filter((item) => item !== entry)
-    const nextContent = replaceChatMemorySection(contentRef.current, selectedSection, entries)
-    applyContent(nextContent)
-  }, [currentEntries, selectedSection, applyContent])
-
   const overLimit = content.length > MAX_CHAT_MEMORY_CONTENT_LENGTH
   const empty = memory ? isChatMemoryEmpty(memory.sections) : true
 
-  if (!open) return <></>
-
   return (
-    <div className="w-[300px] h-full flex flex-col bg-background border-l shrink-0 titlebar-no-drag">
+    <div className="w-full h-full flex flex-col bg-background">
       <div className="flex items-center justify-between h-12 px-3 border-b shrink-0">
         <span className="flex items-center gap-2 text-sm font-medium">
           <Brain className="size-4" />
@@ -196,32 +188,9 @@ export function ChatMemoryPanel(): React.ReactElement {
         </div>
       ) : (
         <>
-          <ScrollArea className="max-h-[180px] shrink-0 border-b">
-            <div className="py-1 px-3 space-y-1">
-              {currentEntries.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-1">这一分类还没有记忆</p>
-              ) : (
-                currentEntries.map((entry) => (
-                  <div key={entry} className="flex items-center gap-1 group">
-                    <span className="flex-1 min-w-0 text-xs text-foreground/80 break-all">{entry}</span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-5 w-5 shrink-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
-                      onClick={() => handleDeleteEntry(entry)}
-                      title="删除这条记忆"
-                    >
-                      <Trash2 className="size-3" />
-                    </Button>
-                  </div>
-                ))
-              )}
-            </div>
-          </ScrollArea>
-
           <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3 gap-2">
             <label className="text-xs font-medium text-muted-foreground">
-              添加或编辑「{selectedSection}」记忆（每行一条），保存后自动生效
+              每行一条，保存后自动生效
             </label>
             <Textarea
               value={entryDraft}
