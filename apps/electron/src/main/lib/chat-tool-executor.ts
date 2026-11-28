@@ -10,6 +10,7 @@ import type { WebContents } from 'electron'
 import { CHAT_IPC_CHANNELS } from '@proma/shared'
 import { isCustomHttpToolCall, executeHttpTool } from './chat-tools/http-tool-executor'
 import { isAgentRecommendToolCall, executeAgentRecommendTool } from './chat-tools/agent-recommend-tool'
+import { isMemoryToolCall, executeMemoryTool } from './chat-tools/memory-tool'
 import {
   executeWebTool,
   isWebToolCall,
@@ -74,6 +75,8 @@ export async function executeToolCalls(
 
     if (isAgentRecommendToolCall(tc.name)) {
       result = await executeAgentRecommendTool(tc)
+    } else if (isMemoryToolCall(tc.name)) {
+      result = await executeMemoryTool(tc)
     } else if (isWebToolCall(tc.name)) {
       // 代理或密钥解析失败时只让这次工具调用失败，不中断整轮对话
       try {

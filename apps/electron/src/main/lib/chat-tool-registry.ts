@@ -27,6 +27,11 @@ import {
   WEB_TOOL_CREDENTIAL_ID,
   isWebToolsAvailable,
 } from './chat-tools/web-tools'
+import {
+  MEMORY_TOOL_DEFINITIONS,
+  MEMORY_TOOL_META,
+  isMemoryToolAvailable,
+} from './chat-tools/memory-tool'
 
 // ===== 内置工具注册 =====
 
@@ -77,6 +82,11 @@ const BUILTIN_TOOLS: BuiltinToolEntry[] = [
     meta: AGENT_RECOMMEND_TOOL_META,
     getDefinitions: () => AGENT_RECOMMEND_TOOL_DEFINITIONS,
     checkAvailable: isAgentRecommendAvailable,
+  },
+  {
+    meta: MEMORY_TOOL_META,
+    getDefinitions: () => MEMORY_TOOL_DEFINITIONS,
+    checkAvailable: isMemoryToolAvailable,
   },
 ]
 

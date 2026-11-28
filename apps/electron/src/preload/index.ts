@@ -24,6 +24,7 @@ import type {
   XaiOAuthDeviceCode,
   ConversationMeta,
   ChatMessage,
+  ChatMemory,
   ChatSendInput,
   GenerateTitleInput,
   StreamChunkEvent,
@@ -378,6 +379,12 @@ export interface ElectronAPI {
 
   /** 更新对话标题 */
   updateConversationTitle: (id: string, title: string) => Promise<ConversationMeta>
+
+  /** 获取全局 Chat 记忆（所有会话共享） */
+  getChatMemory: () => Promise<ChatMemory>
+
+  /** 保存全局 Chat 记忆 */
+  saveChatMemory: (content: string) => Promise<ChatMemory>
 
   /** 更新对话使用的模型/渠道 */
   updateConversationModel: (id: string, modelId: string, channelId: string) => Promise<ConversationMeta>
@@ -1644,6 +1651,14 @@ const electronAPI: ElectronAPI = {
 
   updateConversationTitle: (id: string, title: string) => {
     return ipcRenderer.invoke(CHAT_IPC_CHANNELS.UPDATE_TITLE, id, title)
+  },
+
+  getChatMemory: () => {
+    return ipcRenderer.invoke(CHAT_IPC_CHANNELS.GET_CHAT_MEMORY)
+  },
+
+  saveChatMemory: (content: string) => {
+    return ipcRenderer.invoke(CHAT_IPC_CHANNELS.SAVE_CHAT_MEMORY, content)
   },
 
   updateConversationModel: (id: string, modelId: string, channelId: string) => {

@@ -31,6 +31,7 @@ import { getEffectiveProxyUrl } from './proxy-settings-service'
 import { getEnabledTools } from './chat-tool-registry'
 import { executeToolCalls } from './chat-tool-executor'
 import { createFallbackTitle, sanitizeGeneratedTitle, SHORT_MESSAGE_THRESHOLD, TITLE_PROMPT } from './title-generation'
+import { buildChatMemoryPrompt } from './chat-memory-service'
 
 /** 活跃的 AbortController 映射（conversationId → controller） */
 const activeControllers = new Map<string, AbortController>()
@@ -281,6 +282,12 @@ export async function sendMessage(
         ? systemPromptAppend
         : systemMessage
 
+    // 注入全局 Chat 记忆（用户希望所有对话遵守的偏好），放在工具提示词之后
+    const memoryPrompt = buildChatMemoryPrompt()
+    const systemMessageWithMemory = memoryPrompt
+      ? (effectiveSystemMessage ? `${effectiveSystemMessage}\n\n${memoryPrompt}` : memoryPrompt)
+      : effectiveSystemMessage
+
     const proxyUrl = await getEffectiveProxyUrl()
     const fetchFn = getFetchFn(proxyUrl)
 
@@ -332,7 +339,7 @@ export async function sendMessage(
         modelId,
         history: enrichedHistory,
         userMessage: enrichedUserMessage,
-        systemMessage: effectiveSystemMessage,
+        systemMessage: systemMessageWithMemory,
         attachments,
         readImageAttachments: getImageAttachmentData,
         thinkingEnabled,
@@ -404,7 +411,7 @@ export async function sendMessage(
         modelId,
         history: enrichedHistory,
         userMessage: enrichedUserMessage,
-        systemMessage: effectiveSystemMessage,
+        systemMessage: systemMessageWithMemory,
         attachments,
         readImageAttachments: getImageAttachmentData,
         thinkingEnabled,

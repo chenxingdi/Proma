@@ -22,6 +22,7 @@ import { automationFormAtom, automationsAtom } from '@/atoms/automation-atoms'
 import { planningTabAtom } from '@/atoms/planning-atoms'
 import { appModeAtom, type AppMode } from '@/atoms/app-mode'
 import { settingsOpenAtom, settingsTabAtom } from '@/atoms/settings-tab'
+import { chatMemoryPanelOpenAtom } from '@/atoms/chat-memory'
 import {
   conversationsAtom,
   currentConversationIdAtom,
@@ -611,6 +612,8 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
   const settingsOpen = useAtomValue(settingsOpenAtom)
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
   const setSettingsTab = useSetAtom(settingsTabAtom)
+  const setChatMemoryPanelOpen = useSetAtom(chatMemoryPanelOpenAtom)
+  const chatMemoryPanelOpen = useAtomValue(chatMemoryPanelOpenAtom)
   const [conversations, setConversations] = useAtom(conversationsAtom)
   const [currentConversationId, setCurrentConversationId] = useAtom(currentConversationIdAtom)
   const draftSessionIds = useAtomValue(draftSessionIdsAtom)
@@ -3147,7 +3150,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
 
   // ===== 折叠状态：精简图标视图 =====
   if (sidebarCollapsed) {
-    const hasActiveCollapsedTool = [
+    const hasActiveCollapsedTool = (mode === 'chat' && chatMemoryPanelOpen) || [
       ...(productivityTools.todosEnabled ? ["todos"] : []),
       ...(productivityTools.calendarEnabled ? ["calendar"] : []),
       "automations",
@@ -3178,19 +3181,26 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
         active: isWorkspaceComponentActive("vault"),
         onClick: handleOpenVault,
       }] : []),
+      ...(mode === "chat" ? [{
+        label: "对话记忆",
+        icon: <Brain size={16} />,
+        active: chatMemoryPanelOpen,
+        onClick: () => setChatMemoryPanelOpen(true),
+      }] : []),
       ...(mode === "agent" ? [{
         label: "项目记忆",
         icon: <Brain size={16} />,
         active: isWorkspaceComponentActive("memory"),
         onClick: () => handleOpenCapabilityComponent("memory"),
       }] : []),
-      {
+      // 定时任务仅在 agent 模式显示；chat 模式已移除该入口。
+      ...(mode === "agent" ? [{
         label: "定时任务",
         icon: <Clock size={16} />,
         active: isWorkspaceComponentActive("automations"),
         badge: automationCount > 0 ? formatAutomationCount(automationCount) : undefined,
         onClick: () => handleOpenPlanningComponent("automations"),
-      },
+      }] : []),
       ...(mode === "agent" ? [{
         label: "MCP/Skills",
         icon: <Blocks size={16} />,
@@ -3530,6 +3540,18 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
         </Tooltip>
       </div>
 
+      {/* 全局 Chat 记忆：所有对话共享，与 agent 项目记忆严格隔离。 */}
+      {mode === 'chat' && (
+        <div className="px-3 pt-1.5 pb-0.5">
+          <WorkspaceComponentSidebarEntry
+            label="对话记忆"
+            icon={<Brain size={16} />}
+            active={chatMemoryPanelOpen}
+            onClick={() => setChatMemoryPanelOpen(true)}
+          />
+        </div>
+      )}
+
       {/* 项目级组件：每一行直接打开对应的右侧工作区 Tab。 */}
       <div className="space-y-0.5 px-3 pb-0.5 pt-2">
         {productivityTools.todosEnabled && (
@@ -3569,20 +3591,23 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
         </div>
       )}
       <div className="space-y-0.5 px-3 pb-0.5">
-        <WorkspaceComponentSidebarEntry
-          label="定时任务"
-          icon={<Clock size={16} />}
-          active={isWorkspaceComponentActive('automations')}
-          onClick={() => handleOpenPlanningComponent('automations')}
-          badge={automationCount > 0 ? (
-            <span className={cn(
-              'flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px] font-medium tabular-nums',
-              isWorkspaceComponentActive('automations')
-                ? 'bg-accent-foreground/[0.26] text-primary-foreground'
-                : 'bg-foreground/[0.045] text-foreground/60 group-hover:text-foreground/75',
-            )}>{formatAutomationCount(automationCount)}</span>
-          ) : undefined}
-        />
+        {/* 定时任务仅在 agent 模式显示；chat 模式的顶部导航入口已移除。 */}
+        {mode === 'agent' && (
+          <WorkspaceComponentSidebarEntry
+            label="定时任务"
+            icon={<Clock size={16} />}
+            active={isWorkspaceComponentActive('automations')}
+            onClick={() => handleOpenPlanningComponent('automations')}
+            badge={automationCount > 0 ? (
+              <span className={cn(
+                'flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px] font-medium tabular-nums',
+                isWorkspaceComponentActive('automations')
+                  ? 'bg-accent-foreground/[0.26] text-primary-foreground'
+                  : 'bg-foreground/[0.045] text-foreground/60 group-hover:text-foreground/75',
+              )}>{formatAutomationCount(automationCount)}</span>
+            ) : undefined}
+          />
+        )}
         {mode === 'agent' && (
           <WorkspaceComponentSidebarEntry
             label="MCP/Skills"

@@ -235,6 +235,15 @@ export function getChatToolsConfigPath(): string {
 }
 
 /**
+ * 获取全局 Chat 记忆文件路径（所有 chat 会话共享一份）
+ *
+ * @returns ~/.proma/chat-memory.md
+ */
+export function getChatMemoryPath(): string {
+  return join(getConfigDir(), 'chat-memory.md')
+}
+
+/**
  * 获取第三方 MCP OAuth 凭据的加密索引路径。
  *
  * 文件只保存 Electron safeStorage 加密后的 payload，不会写入任何工作区 mcp.json。

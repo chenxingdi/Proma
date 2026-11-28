@@ -40,6 +40,7 @@ import type {
   FetchModelsResult,
   ConversationMeta,
   ChatMessage,
+  ChatMemory,
   ChatSendInput,
   GenerateTitleInput,
   AttachmentSaveInput,
@@ -213,6 +214,7 @@ import {
   searchConversationSessionMessages,
 } from './lib/conversation-manager'
 import { sendMessage, stopGeneration, generateTitle } from './lib/chat-service'
+import { readChatMemory, writeChatMemory, enqueueMemoryWrite } from './lib/chat-memory-service'
 import {
   saveAttachment,
   readAttachmentAsBase64,
@@ -1940,6 +1942,22 @@ export function registerIpcHandlers(): void {
     CHAT_IPC_CHANNELS.UPDATE_TITLE,
     async (_, id: string, title: string): Promise<ConversationMeta> => {
       return updateConversationMeta(id, { title })
+    }
+  )
+
+  // 获取全局 Chat 记忆（所有会话共享，不涉及项目记忆）
+  ipcMain.handle(
+    CHAT_IPC_CHANNELS.GET_CHAT_MEMORY,
+    async (): Promise<ChatMemory> => {
+      return readChatMemory()
+    }
+  )
+
+  // 保存全局 Chat 记忆（与 AI 工具写入共用串行队列，避免并发覆盖）
+  ipcMain.handle(
+    CHAT_IPC_CHANNELS.SAVE_CHAT_MEMORY,
+    async (_, content: string): Promise<ChatMemory> => {
+      return enqueueMemoryWrite(() => writeChatMemory(content))
     }
   )
 

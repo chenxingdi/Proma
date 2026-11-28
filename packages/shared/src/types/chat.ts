@@ -380,6 +380,35 @@ export interface RecentMessagesResult {
   hasMore: boolean
 }
 
+// ===== 全局 Chat 记忆相关 =====
+
+/**
+ * 全局 Chat 记忆的分类
+ *
+ * 所有 chat 会话共享一份记忆文件，按固定分类组织；
+ * 与项目级记忆（WorkspaceMemory / AGENTS.md）完全独立。
+ */
+export const CHAT_MEMORY_SECTIONS = ['回复语言', '表达风格', '术语偏好', '禁忌', '其他'] as const
+
+/** 全局 Chat 记忆分类 */
+export type ChatMemorySection = (typeof CHAT_MEMORY_SECTIONS)[number]
+
+/** 全局 Chat 记忆（解析结果） */
+export interface ChatMemory {
+  /** 原始 Markdown 正文 */
+  content: string
+  /** 按分类解析出的条目 */
+  sections: Record<ChatMemorySection, string[]>
+  /** 最后更新时间戳 */
+  updatedAt: number
+}
+
+/** 全局记忆正文长度上限，避免异常输入占用上下文与磁盘 */
+export const MAX_CHAT_MEMORY_CONTENT_LENGTH = 20_000
+
+/** 单个分类下的条目上限，防止记忆无限膨胀 */
+export const MAX_CHAT_MEMORY_ENTRIES_PER_SECTION = 30
+
 // ===== IPC 通道常量 =====
 
 /**
@@ -403,6 +432,10 @@ export const CHAT_IPC_CHANNELS = {
   DELETE_CONVERSATION: 'chat:delete-conversation',
   /** 更新对话使用的模型/渠道 */
   UPDATE_MODEL: 'chat:update-conversation-model',
+  /** 获取全局 Chat 记忆（所有会话共享） */
+  GET_CHAT_MEMORY: 'chat:get-chat-memory',
+  /** 保存全局 Chat 记忆 */
+  SAVE_CHAT_MEMORY: 'chat:save-chat-memory',
 
   // 消息发送
   /** 发送消息（触发 AI 流式响应） */
