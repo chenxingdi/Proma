@@ -35,9 +35,9 @@ import {
   INITIAL_MESSAGE_LIMIT,
 } from '@/atoms/chat-atoms'
 import type { PendingAttachment, ChatPendingMessage } from '@/atoms/chat-atoms'
-import { promptConfigAtom, promptSidebarOpenAtom, conversationPromptIdAtom, resolveSystemMessage, selectedPromptIdAtom } from '@/atoms/system-prompt-atoms'
+import { promptConfigAtom, conversationPromptIdAtom, resolveSystemMessage, selectedPromptIdAtom } from '@/atoms/system-prompt-atoms'
 import { activeToolIdsAtom } from '@/atoms/chat-tool-atoms'
-import { chatMemoryPanelOpenAtom } from '@/atoms/chat-memory'
+import { activeChatSidebarAtom } from '@/atoms/chat-sidebar'
 import { userProfileAtom } from '@/atoms/user-profile'
 import { ConversationProvider } from '@/contexts/session-context'
 import {
@@ -126,8 +126,7 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
   const refreshMap = useAtomValue(chatMessageRefreshAtom)
   const promptConfig = useAtomValue(promptConfigAtom)
   const userProfile = useAtomValue(userProfileAtom)
-  const promptSidebarOpen = useAtomValue(promptSidebarOpenAtom)
-  const chatMemoryPanelOpen = useAtomValue(chatMemoryPanelOpenAtom)
+  const activeChatSidebar = useAtomValue(activeChatSidebarAtom)
   const activeToolIds = useAtomValue(activeToolIdsAtom)
   const setPendingRecommendation = useSetAtom(pendingAgentRecommendationAtom)
   const [chatPendingMessage, setChatPendingMessage] = React.useState<ChatPendingMessage | null>(null)
@@ -744,30 +743,19 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
         </div>
       </div>
 
-      {/* 提示词编辑侧栏 */}
+      {/* 右侧侧栏：提示词编辑与全局 Chat 记忆互斥，共用同一位置。
+          只渲染一个容器，避免另一个侧栏的 w-10 占位挤出一截空白；
+          全部收起时保留 w-10 作为 titlebar 拖拽区，与 Agent 模式一致。 */}
       <div className={cn(
         'relative flex-shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden titlebar-drag-region',
-        promptSidebarOpen ? 'w-[300px] border-l' : 'w-10'
+        activeChatSidebar ? 'w-[300px] border-l' : 'w-10'
       )}>
         <div className={cn(
           'w-[300px] h-full transition-opacity duration-200 titlebar-no-drag',
-          promptSidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          activeChatSidebar ? 'opacity-100' : 'opacity-0 pointer-events-none'
         )}>
-          <PromptEditorSidebar />
-        </div>
-      </div>
-
-      {/* 全局 Chat 记忆侧栏：所有会话共享，与提示词侧栏互斥（同一时间只显示一个）。
-          外层容器常驻，用宽度过渡 + 内容淡入实现从右侧拉出抽屉的丝滑感。 */}
-      <div className={cn(
-        'relative flex-shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden titlebar-drag-region',
-        chatMemoryPanelOpen ? 'w-[300px] border-l' : 'w-10'
-      )}>
-        <div className={cn(
-          'w-[300px] h-full transition-opacity duration-200 titlebar-no-drag',
-          chatMemoryPanelOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        )}>
-          <ChatMemoryPanel />
+          {activeChatSidebar === 'prompt' && <PromptEditorSidebar />}
+          {activeChatSidebar === 'memory' && <ChatMemoryPanel />}
         </div>
       </div>
     </div>
