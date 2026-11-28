@@ -41,7 +41,7 @@ export const MEMORY_TOOL_META: ChatToolMeta = {
 export const MEMORY_TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: MEMORY_TOOL_NAME,
-    description: 'Save a durable user preference to long-term chat memory shared by all conversations. Call when the user states a stable preference or a lasting requirement for how you should respond. Do not call for one-off task instructions or sensitive information.',
+    description: 'Save a durable user preference or long-term interest to chat memory shared by ALL future conversations. You MUST call this tool IMMEDIATELY in the current reply whenever the user states a stable preference, corrects your behavior for the future, or mentions a topic they are consistently interested in — never wait until the conversation ends, never ask for permission. These memories are read and obeyed in every new chat. Do NOT save one-off task instructions or sensitive information.',
     parameters: {
       type: 'object',
       properties: {

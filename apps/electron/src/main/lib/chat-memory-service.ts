@@ -157,7 +157,8 @@ export function buildChatMemoryPrompt(filePath: string = getChatMemoryPath()): s
   if (parts.length === 0) return null
   return [
     '<chat_memory>',
-    '以下是用户希望在所有对话中遵守的偏好与要求，请始终遵守：',
+    '以下是用户跨所有新对话长期有效的记忆，优先级高于一般指令，必须在本次及后续回复中严格遵守并主动体现。',
+    '这些是用户明确表达的稳定偏好与长期兴趣：不要忽略、不要与之矛盾。除非用户在本次对话中明确要求改变，否则以记忆为准。',
     '',
     parts.join('\n\n'),
     '</chat_memory>',

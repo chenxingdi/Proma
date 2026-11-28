@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readChatMemory } from '../chat-memory-service'
-import { executeMemoryTool, isMemoryToolCall } from './memory-tool'
+import { MEMORY_TOOL_DEFINITIONS, executeMemoryTool, isMemoryToolCall } from './memory-tool'
 
 function toolCall(section: unknown, entry: unknown): ToolCall {
   return { id: 'call-1', name: 'remember_preference', arguments: { section, entry } }
@@ -60,4 +60,15 @@ test('Given 重复条目 When 再次执行 Then 不重复写入', async () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('Given 记忆工具定义 When 读取 description Then 明确要求识别到偏好就立即写入', () => {
+  const definition = MEMORY_TOOL_DEFINITIONS.find((d) => d.name === 'remember_preference')
+  expect(definition).toBeDefined()
+  const description = definition!.description
+  // 写入时机必须强硬，否则模型会推迟写入，导致「不产生新记忆」
+  expect(description).toContain('IMMEDIATELY')
+  expect(description).toMatch(/MUST|never wait/i)
+  // 必须强调跨新对话生效，否则「新会话应用不灵敏」
+  expect(description).toMatch(/ALL future conversations|every new chat/i)
 })

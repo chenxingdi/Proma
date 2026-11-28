@@ -113,11 +113,14 @@ test('Given 有内容的分类 When 构建系统提示 Then 只包含非空分�
   upsertChatMemoryEntry('回复语言', '用英文回复', filePath)
   upsertChatMemoryEntry('禁忌', '不要长篇开场白', filePath)
   const prompt = buildChatMemoryPrompt(filePath)
-  expect(prompt).toContain('所有对话')
+  expect(prompt).toContain('所有新对话')
   expect(prompt).toContain('用英文回复')
   expect(prompt).toContain('不要长篇开场白')
   expect(prompt).toContain('回复语言')
   expect(prompt).not.toContain('## 术语偏好')
+  // 注入必须强调跨新对话的优先级，否则模型在长系统提示词中容易忽略记忆
+  expect(prompt).toContain('优先级高于一般指令')
+  expect(prompt).toContain('严格遵守')
 })
 
 test('Given 多次并发写入 When 串行执行 Then 所有条目都保留', async () => {
