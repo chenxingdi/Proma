@@ -21,6 +21,7 @@ import { ChatMessages } from './ChatMessages'
 import { ChatInput } from './ChatInput'
 import { AgentRecommendBanner } from './AgentRecommendBanner'
 import { PromptEditorSidebar } from './PromptEditorSidebar'
+import { ChatMemoryPanel } from './ChatMemoryPanel'
 import type { InlineEditSubmitPayload } from './ChatMessageItem'
 import {
   conversationsAtom,
@@ -36,6 +37,7 @@ import {
 import type { PendingAttachment, ChatPendingMessage } from '@/atoms/chat-atoms'
 import { promptConfigAtom, promptSidebarOpenAtom, conversationPromptIdAtom, resolveSystemMessage, selectedPromptIdAtom } from '@/atoms/system-prompt-atoms'
 import { activeToolIdsAtom } from '@/atoms/chat-tool-atoms'
+import { chatMemoryPanelOpenAtom } from '@/atoms/chat-memory'
 import { userProfileAtom } from '@/atoms/user-profile'
 import { ConversationProvider } from '@/contexts/session-context'
 import {
@@ -125,6 +127,7 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
   const promptConfig = useAtomValue(promptConfigAtom)
   const userProfile = useAtomValue(userProfileAtom)
   const promptSidebarOpen = useAtomValue(promptSidebarOpenAtom)
+  const chatMemoryPanelOpen = useAtomValue(chatMemoryPanelOpenAtom)
   const activeToolIds = useAtomValue(activeToolIdsAtom)
   const setPendingRecommendation = useSetAtom(pendingAgentRecommendationAtom)
   const [chatPendingMessage, setChatPendingMessage] = React.useState<ChatPendingMessage | null>(null)
@@ -753,6 +756,9 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
           <PromptEditorSidebar />
         </div>
       </div>
+
+      {/* 全局 Chat 记忆侧栏：所有会话共享，与提示词侧栏并列 */}
+      {chatMemoryPanelOpen && <ChatMemoryPanel />}
     </div>
   )
 }

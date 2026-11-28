@@ -3185,7 +3185,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
         label: "对话记忆",
         icon: <Brain size={16} />,
         active: chatMemoryPanelOpen,
-        onClick: () => setChatMemoryPanelOpen(true),
+        onClick: () => setChatMemoryPanelOpen((value) => !value),
       }] : []),
       ...(mode === "agent" ? [{
         label: "项目记忆",
@@ -3547,7 +3547,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
             label="对话记忆"
             icon={<Brain size={16} />}
             active={chatMemoryPanelOpen}
-            onClick={() => setChatMemoryPanelOpen(true)}
+            onClick={() => setChatMemoryPanelOpen((value) => !value)}
           />
         </div>
       )}

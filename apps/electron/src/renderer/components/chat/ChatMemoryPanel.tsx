@@ -1,7 +1,8 @@
 /**
- * ChatMemoryPanel - 全局 Chat 记忆面板
+ * ChatMemoryPanel - 全局 Chat 记忆面板（内嵌侧栏）
  *
  * 查看并编辑所有 chat 会话共享的记忆文件。
+ * 版式与提示词侧栏一致：顶部标题栏、分类列表、编辑区、底部状态行。
  * 助手会在识别到稳定偏好时自动写入；用户也可在此手动编辑。
  * 与项目级记忆（WorkspaceMemory / AGENTS.md）完全无关。
  */
@@ -9,43 +10,52 @@
 import * as React from 'react'
 import { useAtom } from 'jotai'
 import { toast } from 'sonner'
-import { Brain, Loader2, Save } from 'lucide-react'
-import { CHAT_MEMORY_SECTIONS, MAX_CHAT_MEMORY_CONTENT_LENGTH, type ChatMemory } from '@proma/shared'
+import { Brain, Loader2, Plus, Save, Trash2, X } from 'lucide-react'
+import {
+  CHAT_MEMORY_SECTIONS,
+  MAX_CHAT_MEMORY_CONTENT_LENGTH,
+  type ChatMemory,
+  type ChatMemorySection,
+} from '@proma/shared'
 import { chatMemoryPanelOpenAtom } from '@/atoms/chat-memory'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Separator } from '@/components/ui/separator'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { cn } from '@/lib/utils'
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
+  isChatMemoryEmpty,
+  normalizeEntries,
+  replaceChatMemorySection,
+} from '@/lib/chat-memory-editor'
 
-/** 自动保存防抖延迟（毫秒） */
 const AUTO_SAVE_DELAY = 800
 
 export function ChatMemoryPanel(): React.ReactElement {
   const [open, setOpen] = useAtom(chatMemoryPanelOpenAtom)
 
   const [memory, setMemory] = React.useState<ChatMemory | null>(null)
-  const [draft, setDraft] = React.useState('')
+  const [content, setContent] = React.useState('')
+  const [selectedSection, setSelectedSection] = React.useState<ChatMemorySection>('回复语言')
+  const [entryDraft, setEntryDraft] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [dirty, setDirty] = React.useState(false)
 
-  const draftRef = React.useRef('')
+  const contentRef = React.useRef('')
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const savingRef = React.useRef(false)
 
-  const persist = React.useCallback(async (): Promise<void> => {
+  const persist = React.useCallback(async (nextContent?: string): Promise<void> => {
     if (savingRef.current) return
-    const content = draftRef.current
+    const target = nextContent ?? contentRef.current
     savingRef.current = true
     setSaving(true)
     try {
-      const saved = await window.electronAPI.saveChatMemory(content)
+      const saved = await window.electronAPI.saveChatMemory(target)
       setMemory(saved)
+      contentRef.current = saved.content
+      setContent(saved.content)
       setDirty(false)
     } catch (error) {
       console.error('[Chat 记忆] 保存失败:', error)
@@ -64,8 +74,8 @@ export function ChatMemoryPanel(): React.ReactElement {
       .then((loaded) => {
         if (cancelled) return
         setMemory(loaded)
-        setDraft(loaded.content)
-        draftRef.current = loaded.content
+        setContent(loaded.content)
+        contentRef.current = loaded.content
         setDirty(false)
       })
       .catch((error) => {
@@ -79,18 +89,31 @@ export function ChatMemoryPanel(): React.ReactElement {
     return () => { cancelled = true }
   }, [open])
 
-  const handleOpenChange = React.useCallback((nextOpen: boolean): void => {
-    if (!nextOpen && dirty && saveTimerRef.current) {
+  const closePanel = React.useCallback((): void => {
+    if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current)
       saveTimerRef.current = null
-      void persist()
+      if (dirty) void persist()
     }
-    setOpen(nextOpen)
+    setOpen(false)
   }, [dirty, persist, setOpen])
 
-  const handleChange = React.useCallback((value: string): void => {
-    setDraft(value)
-    draftRef.current = value
+  React.useEffect(() => () => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+  }, [])
+
+  const currentEntries = React.useMemo(
+    () => normalizeEntries(memory?.sections[selectedSection]),
+    [memory, selectedSection]
+  )
+
+  React.useEffect(() => {
+    setEntryDraft(currentEntries.join('\n'))
+  }, [selectedSection, currentEntries])
+
+  const applyContent = React.useCallback((nextContent: string): void => {
+    setContent(nextContent)
+    contentRef.current = nextContent
     setDirty(true)
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(() => {
@@ -99,72 +122,139 @@ export function ChatMemoryPanel(): React.ReactElement {
     }, AUTO_SAVE_DELAY)
   }, [persist])
 
-  React.useEffect(() => () => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-  }, [])
+  const handleSaveSection = React.useCallback((): void => {
+    const entries = entryDraft
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+    const nextContent = replaceChatMemorySection(contentRef.current, selectedSection, entries)
+    applyContent(nextContent)
+  }, [entryDraft, selectedSection, applyContent])
 
-  const overLimit = draft.length > MAX_CHAT_MEMORY_CONTENT_LENGTH
+  const handleAddEntry = React.useCallback((): void => {
+    const entry = entryDraft.trim()
+    if (!entry) {
+      toast.info('请先输入记忆内容')
+      return
+    }
+    const entries = [...currentEntries, entry]
+    const nextContent = replaceChatMemorySection(contentRef.current, selectedSection, entries)
+    applyContent(nextContent)
+    setEntryDraft('')
+  }, [entryDraft, currentEntries, selectedSection, applyContent])
+
+  const handleDeleteEntry = React.useCallback((entry: string): void => {
+    const entries = currentEntries.filter((item) => item !== entry)
+    const nextContent = replaceChatMemorySection(contentRef.current, selectedSection, entries)
+    applyContent(nextContent)
+  }, [currentEntries, selectedSection, applyContent])
+
+  const overLimit = content.length > MAX_CHAT_MEMORY_CONTENT_LENGTH
+  const empty = memory ? isChatMemoryEmpty(memory.sections) : true
+
+  if (!open) return <></>
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent side="right" className="w-[460px] sm:max-w-[460px] flex flex-col">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            <Brain className="size-4" />
-            对话记忆
-          </SheetTitle>
-          <SheetDescription>
-            所有对话共享这份记忆，助手会在你表达稳定偏好时自动写入。也可以在这里手动编辑。
-          </SheetDescription>
-        </SheetHeader>
+    <div className="w-[300px] h-full flex flex-col bg-background border-l shrink-0 titlebar-no-drag">
+      <div className="flex items-center justify-between h-12 px-3 border-b shrink-0">
+        <span className="flex items-center gap-2 text-sm font-medium">
+          <Brain className="size-4" />
+          对话记忆
+        </span>
+        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closePanel} title="关闭">
+          <X className="size-4" />
+        </Button>
+      </div>
 
-        <div className="flex-1 min-h-0 flex flex-col gap-3 mt-4">
-          {loading ? (
-            <div className="flex flex-1 items-center justify-center text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" />
-            </div>
-          ) : (
-            <>
-              {memory && CHAT_MEMORY_SECTIONS.some((s) => memory.sections[s].length > 0) && (
-                <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-xs space-y-1.5 max-h-[160px] overflow-auto">
-                  <p className="font-medium text-foreground/80 mb-1">已记住的偏好</p>
-                  {CHAT_MEMORY_SECTIONS.flatMap((section) =>
-                    memory.sections[section]
-                      .filter((item) => item !== '（暂无）')
-                      .map((entry) => (
-                        <p key={`${section}-${entry}`} className="text-muted-foreground">
-                          <span className="text-foreground/70">{section}：</span>{entry}
-                        </p>
-                      )),
-                  )}
-                </div>
-              )}
-              <Textarea
-                value={draft}
-                onChange={(event) => handleChange(event.target.value)}
-                placeholder={'# Chat 记忆\n\n## 回复语言\n- 用英文回复\n\n## 表达风格\n- 简单易懂，少用术语'}
-                className="flex-1 min-h-[240px] resize-none font-mono text-xs"
-                aria-label="对话记忆内容"
-              />
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  {saving ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
-                  {saving ? '保存中…' : (dirty ? '有未保存的修改' : '修改后自动保存')}
-                </span>
-                <span className={overLimit ? 'text-destructive' : undefined}>
-                  {draft.length} / {MAX_CHAT_MEMORY_CONTENT_LENGTH}
-                </span>
+      <ScrollArea className="max-h-[240px] shrink-0">
+        <div className="py-1">
+          {CHAT_MEMORY_SECTIONS.map((section) => {
+            const entries = normalizeEntries(memory?.sections[section])
+            const active = section === selectedSection
+            return (
+              <div
+                key={section}
+                className={cn(
+                  'flex items-center gap-1 px-3 py-1.5 cursor-pointer transition-colors',
+                  active ? 'bg-accent/50' : 'hover:bg-muted/50'
+                )}
+                onClick={() => setSelectedSection(section)}
+              >
+                <span className="flex-1 min-w-0 text-sm truncate">{section}</span>
+                <span className="text-[11px] text-muted-foreground shrink-0">{entries.length}</span>
               </div>
-              {overLimit && (
-                <p className="text-xs text-destructive">内容超出上限，请精简后再保存。</p>
-              )}
-              <Button variant="outline" size="sm" onClick={() => void persist()} disabled={saving || overLimit}>
-                立即保存
-              </Button>
-            </>
-          )}
+            )
+          })}
         </div>
-      </SheetContent>
-    </Sheet>
+      </ScrollArea>
+
+      <Separator />
+
+      {loading ? (
+        <div className="flex flex-1 items-center justify-center text-muted-foreground">
+          <Loader2 className="size-5 animate-spin" />
+        </div>
+      ) : (
+        <>
+          <ScrollArea className="max-h-[180px] shrink-0 border-b">
+            <div className="py-1 px-3 space-y-1">
+              {currentEntries.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-1">这一分类还没有记忆</p>
+              ) : (
+                currentEntries.map((entry) => (
+                  <div key={entry} className="flex items-center gap-1 group">
+                    <span className="flex-1 min-w-0 text-xs text-foreground/80 break-all">{entry}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-5 w-5 shrink-0 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
+                      onClick={() => handleDeleteEntry(entry)}
+                      title="删除这条记忆"
+                    >
+                      <Trash2 className="size-3" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
+          </ScrollArea>
+
+          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3 gap-2">
+            <label className="text-xs font-medium text-muted-foreground">
+              添加或编辑「{selectedSection}」记忆（每行一条），保存后自动生效
+            </label>
+            <Textarea
+              value={entryDraft}
+              onChange={(event) => setEntryDraft(event.target.value)}
+              placeholder={'例如：用英文回复\n例如：简洁一点，少用术语'}
+              className="flex-1 min-h-[120px] resize-none text-sm"
+              aria-label="记忆内容"
+            />
+            <div className="flex items-center gap-2">
+              <Button size="sm" onClick={handleAddEntry} disabled={!entryDraft.trim() || overLimit}>
+                <Plus className="size-3.5" />
+                追加一条
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleSaveSection} disabled={overLimit}>
+                保存此分类
+              </Button>
+            </div>
+            {overLimit && (
+              <p className="text-xs text-destructive">内容超出上限，请精简后再保存。</p>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="border-t px-3 py-2.5 shrink-0 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {saving ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
+          {saving ? '保存中…' : (dirty ? '有未保存的修改' : (empty ? '还没有记忆内容' : '已保存，修改后自动保存'))}
+        </span>
+        <span className={cn('text-xs text-muted-foreground', overLimit && 'text-destructive')}>
+          {content.length} / {MAX_CHAT_MEMORY_CONTENT_LENGTH}
+        </span>
+      </div>
+    </div>
   )
 }

@@ -24,7 +24,6 @@ import { WorkspaceMemoryChangeObserver } from '@/components/agent-skills/Workspa
 import { settingsOpenAtom } from '@/atoms/settings-tab'
 import { WindowControls } from '@/components/WindowControls'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
-import { ChatMemoryPanel } from '@/components/chat/ChatMemoryPanel'
 import { detectIsWindows } from '@/lib/platform'
 import { getWindowTitlebarContentInsetClass } from '@/lib/window-titlebar-layout'
 import { cn } from '@/lib/utils'
@@ -418,8 +417,6 @@ export function AppShell(): React.ReactElement {
             <SettingsPanel onClose={() => setSettingsOpen(false)} />
           </div>
         )}
-        {/* 全局 Chat 记忆面板：仅由侧边栏顶部记忆入口打开，所有会话共享 */}
-        <ChatMemoryPanel />
 
       </div>
     </>
