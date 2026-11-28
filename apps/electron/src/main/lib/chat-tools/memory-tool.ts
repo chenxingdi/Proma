@@ -8,7 +8,7 @@
 import type { ToolCall, ToolResult, ToolDefinition } from '@proma/core'
 import type { ChatToolMeta } from '@proma/shared'
 import { CHAT_MEMORY_SECTIONS } from '@proma/shared'
-import { enqueueMemoryWrite, upsertChatMemoryEntry } from '../chat-memory-service'
+import { enqueueMemoryWrite, readChatMemoryPrompt, upsertChatMemoryEntry } from '../chat-memory-service'
 
 /** 工具 id 与 chat-tools.json 中已预留的开关一致 */
 export const MEMORY_TOOL_ID = 'memory'
@@ -36,25 +36,6 @@ export const MEMORY_TOOL_META: ChatToolMeta = {
   icon: 'Brain',
   category: 'builtin',
   executorType: 'builtin',
-  systemPromptAppend: `
-<chat_memory_tool>
-你可以把用户的稳定偏好写入长期记忆，这份记忆会被所有对话遵守。
-
-何时写入：
-- 用户表达了希望长期保持的要求或风格，例如"以后都用英文回复""简单一点，别用术语""不要冗长的开场白"。
-- 用户纠正了你并希望以后不再犯，例如"别再给我代码块了"。
-
-何时不要写：
-- 一次性的任务指令（"这次帮我写封邮件"）。
-- 尚未确认的临时想法，或与已有记忆重复的内容。
-- 密码、密钥、令牌等敏感信息，以及用户的私人隐私。
-
-使用要求：
-- 识别到稳定偏好时直接调用 remember_preference 写入，无需询问用户。
-- section 选择最贴近的分类；entry 写成一句简洁、可独立理解的话。
-- 用户再次确认同一偏好时不要重复写入；需要修正时把新表述写入，系统会保留最新一条。
-- 每次对话最多写入少量关键偏好，不要把所有对话内容都记下来。
-</chat_memory_tool>`,
 }
 
 export const MEMORY_TOOL_DEFINITIONS: ToolDefinition[] = [
@@ -78,6 +59,11 @@ export const MEMORY_TOOL_DEFINITIONS: ToolDefinition[] = [
     },
   },
 ]
+
+/** 动态读取用户可编辑的记忆提示词，供 registry 注入系统提示词 */
+export function getMemorySystemPromptAppend(): string {
+  return readChatMemoryPrompt()
+}
 
 /** 记忆工具始终可用（无需外部凭据） */
 export function isMemoryToolAvailable(): boolean {

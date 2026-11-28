@@ -21,6 +21,8 @@ import { chatMemoryPanelOpenAtom } from '@/atoms/chat-memory'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ChatMemoryRuleEditor } from './ChatMemoryRuleEditor'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import {
@@ -33,6 +35,7 @@ const AUTO_SAVE_DELAY = 800
 
 export function ChatMemoryPanel(): React.ReactElement {
   const [open, setOpen] = useAtom(chatMemoryPanelOpenAtom)
+  const [tab, setTab] = React.useState<'content' | 'rule'>('content')
 
   const [memory, setMemory] = React.useState<ChatMemory | null>(null)
   const [content, setContent] = React.useState('')
@@ -158,72 +161,85 @@ export function ChatMemoryPanel(): React.ReactElement {
         </Button>
       </div>
 
-      <ScrollArea className="max-h-[240px] shrink-0">
-        <div className="py-1">
-          {CHAT_MEMORY_SECTIONS.map((section) => {
-            const entries = normalizeEntries(memory?.sections[section])
-            const active = section === selectedSection
-            return (
-              <div
-                key={section}
-                className={cn(
-                  'flex items-center gap-1 px-3 py-1.5 cursor-pointer transition-colors',
-                  active ? 'bg-accent/50' : 'hover:bg-muted/50'
-                )}
-                onClick={() => setSelectedSection(section)}
-              >
-                <span className="flex-1 min-w-0 text-sm truncate">{section}</span>
-                <span className="text-[11px] text-muted-foreground shrink-0">{entries.length}</span>
-              </div>
-            )
-          })}
-        </div>
-      </ScrollArea>
+      <div className="px-3 pt-2 shrink-0">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as 'content' | 'rule')}>
+          <TabsList className="w-full">
+            <TabsTrigger value="content" className="flex-1">记忆内容</TabsTrigger>
+            <TabsTrigger value="rule" className="flex-1">记忆规则</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
 
-      <Separator />
-
-      {loading ? (
-        <div className="flex flex-1 items-center justify-center text-muted-foreground">
-          <Loader2 className="size-5 animate-spin" />
-        </div>
+      {tab === 'rule' ? (
+        <ChatMemoryRuleEditor />
       ) : (
         <>
-          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3 gap-2">
-            <label className="text-xs font-medium text-muted-foreground">
-              每行一条，保存后自动生效
-            </label>
-            <Textarea
-              value={entryDraft}
-              onChange={(event) => setEntryDraft(event.target.value)}
-              placeholder={'例如：用英文回复\n例如：简洁一点，少用术语'}
-              className="flex-1 min-h-[120px] resize-none text-sm"
-              aria-label="记忆内容"
-            />
-            <div className="flex items-center gap-2">
-              <Button size="sm" onClick={handleAddEntry} disabled={!entryDraft.trim() || overLimit}>
-                <Plus className="size-3.5" />
-                追加一条
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleSaveSection} disabled={overLimit}>
-                保存此分类
-              </Button>
+          <ScrollArea className="max-h-[240px] shrink-0">
+            <div className="py-1">
+              {CHAT_MEMORY_SECTIONS.map((section) => {
+                const entries = normalizeEntries(memory?.sections[section])
+                const active = section === selectedSection
+                return (
+                  <div
+                    key={section}
+                    className={cn(
+                      'flex items-center gap-1 px-3 py-1.5 cursor-pointer transition-colors',
+                      active ? 'bg-accent/50' : 'hover:bg-muted/50'
+                    )}
+                    onClick={() => setSelectedSection(section)}
+                  >
+                    <span className="flex-1 min-w-0 text-sm truncate">{section}</span>
+                    <span className="text-[11px] text-muted-foreground shrink-0">{entries.length}</span>
+                  </div>
+                )
+              })}
             </div>
-            {overLimit && (
-              <p className="text-xs text-destructive">内容超出上限，请精简后再保存。</p>
-            )}
+          </ScrollArea>
+
+          <Separator />
+
+          {loading ? (
+            <div className="flex flex-1 items-center justify-center text-muted-foreground">
+              <Loader2 className="size-5 animate-spin" />
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 flex flex-col overflow-y-auto p-3 gap-2">
+              <label className="text-xs font-medium text-muted-foreground">
+                每行一条，保存后自动生效
+              </label>
+              <Textarea
+                value={entryDraft}
+                onChange={(event) => setEntryDraft(event.target.value)}
+                placeholder={'例如：用英文回复\n例如：简洁一点，少用术语'}
+                className="flex-1 min-h-[120px] resize-none text-sm"
+                aria-label="记忆内容"
+              />
+              <div className="flex items-center gap-2">
+                <Button size="sm" onClick={handleAddEntry} disabled={!entryDraft.trim() || overLimit}>
+                  <Plus className="size-3.5" />
+                  追加一条
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleSaveSection} disabled={overLimit}>
+                  保存此分类
+                </Button>
+              </div>
+              {overLimit && (
+                <p className="text-xs text-destructive">内容超出上限，请精简后再保存。</p>
+              )}
+            </div>
+          )}
+
+          <div className="border-t px-3 py-2.5 shrink-0 flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              {saving ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
+              {saving ? '保存中…' : (dirty ? '有未保存的修改' : (empty ? '还没有记忆内容' : '已保存，修改后自动保存'))}
+            </span>
+            <span className={cn('text-xs text-muted-foreground', overLimit && 'text-destructive')}>
+              {content.length} / {MAX_CHAT_MEMORY_CONTENT_LENGTH}
+            </span>
           </div>
         </>
       )}
-
-      <div className="border-t px-3 py-2.5 shrink-0 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          {saving ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
-          {saving ? '保存中…' : (dirty ? '有未保存的修改' : (empty ? '还没有记忆内容' : '已保存，修改后自动保存'))}
-        </span>
-        <span className={cn('text-xs text-muted-foreground', overLimit && 'text-destructive')}>
-          {content.length} / {MAX_CHAT_MEMORY_CONTENT_LENGTH}
-        </span>
-      </div>
     </div>
   )
 }

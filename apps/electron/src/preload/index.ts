@@ -386,6 +386,12 @@ export interface ElectronAPI {
   /** 保存全局 Chat 记忆 */
   saveChatMemory: (content: string) => Promise<ChatMemory>
 
+  /** 获取可编辑的「产生记忆提示词」 */
+  getChatMemoryPrompt: () => Promise<string>
+
+  /** 保存可编辑的「产生记忆提示词」 */
+  saveChatMemoryPrompt: (content: string) => Promise<string>
+
   /** 更新对话使用的模型/渠道 */
   updateConversationModel: (id: string, modelId: string, channelId: string) => Promise<ConversationMeta>
 
@@ -1659,6 +1665,14 @@ const electronAPI: ElectronAPI = {
 
   saveChatMemory: (content: string) => {
     return ipcRenderer.invoke(CHAT_IPC_CHANNELS.SAVE_CHAT_MEMORY, content)
+  },
+
+  getChatMemoryPrompt: () => {
+    return ipcRenderer.invoke(CHAT_IPC_CHANNELS.GET_CHAT_MEMORY_PROMPT)
+  },
+
+  saveChatMemoryPrompt: (content: string) => {
+    return ipcRenderer.invoke(CHAT_IPC_CHANNELS.SAVE_CHAT_MEMORY_PROMPT, content)
   },
 
   updateConversationModel: (id: string, modelId: string, channelId: string) => {

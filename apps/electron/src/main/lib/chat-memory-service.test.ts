@@ -3,6 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  CHAT_MEMORY_SECTIONS,
+  DEFAULT_CHAT_MEMORY_PROMPT,
   MAX_CHAT_MEMORY_CONTENT_LENGTH,
   MAX_CHAT_MEMORY_ENTRIES_PER_SECTION,
 } from '@proma/shared'
@@ -10,8 +12,10 @@ import {
   buildChatMemoryPrompt,
   enqueueMemoryWrite,
   readChatMemory,
+  readChatMemoryPrompt,
   upsertChatMemoryEntry,
   writeChatMemory,
+  writeChatMemoryPrompt,
 } from './chat-memory-service'
 
 let tempDir: string | null = null
@@ -126,4 +130,31 @@ test('Given 多次并发写入 When 串行执行 Then 所有条目都保留', as
 
   const memory = readChatMemory(filePath)
   expect(memory.sections['其他'].sort()).toEqual(['条目一', '条目三', '条目二'].sort())
+})
+
+
+test('Given 支持感兴趣话题 When 写入 Then 分类可读且出现', () => {
+  expect(CHAT_MEMORY_SECTIONS).toContain('感兴趣话题')
+  const filePath = tempPath()
+  upsertChatMemoryEntry('感兴趣话题', '最近在研究大模型', filePath)
+  expect(readChatMemory(filePath).sections['感兴趣话题']).toEqual(['最近在研究大模型'])
+  expect(buildChatMemoryPrompt(filePath)).toContain('最近在研究大模型')
+})
+
+test('Given 记忆提示词文件不存在 When 读取 Then 返回默认规则', () => {
+  const prompt = readChatMemoryPrompt(tempPath('memory-prompt.md'))
+  expect(prompt).toBe(DEFAULT_CHAT_MEMORY_PROMPT)
+})
+
+test('Given 自定义记忆提示词 When 保存再读取 Then 内容一致', () => {
+  const filePath = tempPath('memory-prompt.md')
+  const custom = '<chat_memory_tool>只记录语言偏好</chat_memory_tool>'
+  expect(writeChatMemoryPrompt(custom, filePath)).toBe(custom)
+  expect(readChatMemoryPrompt(filePath)).toBe(custom)
+})
+
+test('Given 记忆提示词被清空 When 读取 Then 回退到默认规则', () => {
+  const filePath = tempPath('memory-prompt.md')
+  writeChatMemoryPrompt('', filePath)
+  expect(readChatMemoryPrompt(filePath)).toBe(DEFAULT_CHAT_MEMORY_PROMPT)
 })

@@ -757,7 +757,7 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
         </div>
       </div>
 
-      {/* 全局 Chat 记忆侧栏：所有会话共享，与提示词侧栏并列。
+      {/* 全局 Chat 记忆侧栏：所有会话共享，与提示词侧栏互斥（同一时间只显示一个）。
           外层容器常驻，用宽度过渡 + 内容淡入实现从右侧拉出抽屉的丝滑感。 */}
       <div className={cn(
         'relative flex-shrink-0 transition-[width] duration-300 ease-in-out overflow-hidden titlebar-drag-region',

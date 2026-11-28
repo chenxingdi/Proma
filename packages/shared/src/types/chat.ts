@@ -388,7 +388,7 @@ export interface RecentMessagesResult {
  * 所有 chat 会话共享一份记忆文件，按固定分类组织；
  * 与项目级记忆（WorkspaceMemory / AGENTS.md）完全独立。
  */
-export const CHAT_MEMORY_SECTIONS = ['回复语言', '表达风格', '术语偏好', '禁忌', '其他'] as const
+export const CHAT_MEMORY_SECTIONS = ['回复语言', '表达风格', '术语偏好', '禁忌', '感兴趣话题', '其他'] as const
 
 /** 全局 Chat 记忆分类 */
 export type ChatMemorySection = (typeof CHAT_MEMORY_SECTIONS)[number]
@@ -408,6 +408,27 @@ export const MAX_CHAT_MEMORY_CONTENT_LENGTH = 20_000
 
 /** 单个分类下的条目上限，防止记忆无限膨胀 */
 export const MAX_CHAT_MEMORY_ENTRIES_PER_SECTION = 30
+
+/** 产生记忆的默认提示词（可被用户编辑，存于 ~/.proma/chat-memory-prompt.md） */
+export const DEFAULT_CHAT_MEMORY_PROMPT = `<chat_memory_tool>
+你可以把用户的稳定偏好写入长期记忆，这份记忆会被所有对话遵守。
+
+何时写入：
+- 用户表达了希望长期保持的要求或风格，例如"以后都用英文回复""简单一点，别用术语""不要冗长的开场白"。
+- 用户纠正了你并希望以后不再犯，例如"别再给我代码块了"。
+- 用户提到自己长期关注、感兴趣或正在持续学习的话题，例如"我最近在研究大模型""我一直对历史很感兴趣"，记入「感兴趣话题」分类。
+
+何时不要写：
+- 一次性的任务指令（"这次帮我写封邮件"）。
+- 尚未确认的临时想法，或与已有记忆重复的内容。
+- 密码、密钥、令牌等敏感信息，以及用户的私人隐私。
+
+使用要求：
+- 识别到稳定偏好或长期兴趣时直接调用 remember_preference 写入，无需询问用户。
+- section 选择最贴近的分类；entry 写成一句简洁、可独立理解的话。
+- 用户再次确认同一偏好时不要重复写入。
+- 每次对话最多写入少量关键偏好，不要把所有对话内容都记下来。
+</chat_memory_tool>`
 
 // ===== IPC 通道常量 =====
 
@@ -436,6 +457,10 @@ export const CHAT_IPC_CHANNELS = {
   GET_CHAT_MEMORY: 'chat:get-chat-memory',
   /** 保存全局 Chat 记忆 */
   SAVE_CHAT_MEMORY: 'chat:save-chat-memory',
+  /** 获取可编辑的「产生记忆提示词」 */
+  GET_CHAT_MEMORY_PROMPT: 'chat:get-memory-prompt',
+  /** 保存可编辑的「产生记忆提示词」 */
+  SAVE_CHAT_MEMORY_PROMPT: 'chat:save-memory-prompt',
 
   // 消息发送
   /** 发送消息（触发 AI 流式响应） */

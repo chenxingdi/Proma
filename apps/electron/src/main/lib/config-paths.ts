@@ -244,6 +244,15 @@ export function getChatMemoryPath(): string {
 }
 
 /**
+ * 获取可编辑的「产生记忆提示词」文件路径。
+ *
+ * @returns ~/.proma/chat-memory-prompt.md
+ */
+export function getChatMemoryPromptPath(): string {
+  return join(getConfigDir(), 'chat-memory-prompt.md')
+}
+
+/**
  * 获取第三方 MCP OAuth 凭据的加密索引路径。
  *
  * 文件只保存 Electron safeStorage 加密后的 payload，不会写入任何工作区 mcp.json。

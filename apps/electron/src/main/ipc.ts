@@ -214,7 +214,13 @@ import {
   searchConversationSessionMessages,
 } from './lib/conversation-manager'
 import { sendMessage, stopGeneration, generateTitle } from './lib/chat-service'
-import { readChatMemory, writeChatMemory, enqueueMemoryWrite } from './lib/chat-memory-service'
+import {
+  readChatMemory,
+  writeChatMemory,
+  enqueueMemoryWrite,
+  readChatMemoryPrompt,
+  writeChatMemoryPrompt,
+} from './lib/chat-memory-service'
 import {
   saveAttachment,
   readAttachmentAsBase64,
@@ -1958,6 +1964,21 @@ export function registerIpcHandlers(): void {
     CHAT_IPC_CHANNELS.SAVE_CHAT_MEMORY,
     async (_, content: string): Promise<ChatMemory> => {
       return enqueueMemoryWrite(() => writeChatMemory(content))
+    }
+  )
+
+  // 获取/保存可编辑的「产生记忆提示词」
+  ipcMain.handle(
+    CHAT_IPC_CHANNELS.GET_CHAT_MEMORY_PROMPT,
+    async (): Promise<string> => {
+      return readChatMemoryPrompt()
+    }
+  )
+
+  ipcMain.handle(
+    CHAT_IPC_CHANNELS.SAVE_CHAT_MEMORY_PROMPT,
+    async (_, content: string): Promise<string> => {
+      return enqueueMemoryWrite(() => writeChatMemoryPrompt(content))
     }
   )
 

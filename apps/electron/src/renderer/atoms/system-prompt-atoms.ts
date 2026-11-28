@@ -15,9 +15,15 @@ import {
 } from '@proma/shared'
 import type { SystemPromptConfig, SystemPrompt } from '@proma/shared'
 import { userProfileAtom } from './user-profile'
+import { activeChatSidebarAtom } from './chat-sidebar'
 
-/** 提示词编辑侧栏是否打开 */
-export const promptSidebarOpenAtom = atom<boolean>(false)
+/** 提示词编辑侧栏是否打开（打开时自动关闭记忆侧栏） */
+export const promptSidebarOpenAtom = atom(
+  (get): boolean => get(activeChatSidebarAtom) === 'prompt',
+  (_get, set, next: boolean) => {
+    set(activeChatSidebarAtom, next ? 'prompt' : null)
+  },
+)
 
 /** 完整提示词配置（从主进程加载） */
 export const promptConfigAtom = atom<SystemPromptConfig>({

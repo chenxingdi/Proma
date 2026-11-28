@@ -30,6 +30,7 @@ import {
 import {
   MEMORY_TOOL_DEFINITIONS,
   MEMORY_TOOL_META,
+  getMemorySystemPromptAppend,
   isMemoryToolAvailable,
 } from './chat-tools/memory-tool'
 
@@ -192,7 +193,11 @@ export function getEnabledTools(enabledToolIds?: string[]): EnabledToolsResult {
       injectedSystemPromptSources.add(credentialSource)
       continue
     }
-    if (entry.meta.systemPromptAppend) {
+    if (toolId === MEMORY_TOOL_META.id) {
+      // 记忆工具的提示词可由用户编辑，动态读取而非使用静态 meta
+      systemPromptParts.push(getMemorySystemPromptAppend())
+      injectedSystemPromptSources.add(credentialSource)
+    } else if (entry.meta.systemPromptAppend) {
       systemPromptParts.push(entry.meta.systemPromptAppend)
       injectedSystemPromptSources.add(credentialSource)
     }

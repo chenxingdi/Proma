@@ -11,13 +11,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import {
   CHAT_MEMORY_SECTIONS,
+  DEFAULT_CHAT_MEMORY_PROMPT,
   MAX_CHAT_MEMORY_CONTENT_LENGTH,
   MAX_CHAT_MEMORY_ENTRIES_PER_SECTION,
   type ChatMemory,
   type ChatMemorySection,
 } from '@proma/shared'
 import { writeTextFileAtomic } from './safe-file'
-import { getChatMemoryPath } from './config-paths'
+import { getChatMemoryPath, getChatMemoryPromptPath } from './config-paths'
 
 /** 文件头标题 */
 const MEMORY_TITLE = '# Chat 记忆'
@@ -161,4 +162,33 @@ export function buildChatMemoryPrompt(filePath: string = getChatMemoryPath()): s
     parts.join('\n\n'),
     '</chat_memory>',
   ].join('\n')
+}
+
+
+/**
+ * 读取可编辑的「产生记忆提示词」。
+ * 文件不存在或读取失败时返回源码中的默认提示词。
+ */
+export function readChatMemoryPrompt(filePath: string = getChatMemoryPromptPath()): string {
+  if (!existsSync(filePath)) return DEFAULT_CHAT_MEMORY_PROMPT
+  try {
+    const content = readFileSync(filePath, 'utf-8')
+    return content.length > 0 ? content : DEFAULT_CHAT_MEMORY_PROMPT
+  } catch (error) {
+    console.warn('[Chat 记忆] 读取记忆提示词失败，使用默认值:', error)
+    return DEFAULT_CHAT_MEMORY_PROMPT
+  }
+}
+
+/**
+ * 保存可编辑的「产生记忆提示词」（原子写）。
+ * 允许清空：清空后读取时回退到默认提示词。
+ */
+export function writeChatMemoryPrompt(content: string, filePath: string = getChatMemoryPromptPath()): string {
+  if (typeof content !== 'string') throw new Error('记忆提示词必须是字符串')
+  if (content.length > MAX_CHAT_MEMORY_CONTENT_LENGTH) {
+    throw new Error(`记忆提示词不能超过 ${MAX_CHAT_MEMORY_CONTENT_LENGTH} 个字符`)
+  }
+  writeTextFileAtomic(filePath, content)
+  return readChatMemoryPrompt(filePath)
 }

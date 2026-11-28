@@ -6,6 +6,12 @@
  */
 
 import { atom } from 'jotai'
+import { activeChatSidebarAtom } from './chat-sidebar'
 
-/** Chat 记忆面板是否打开 */
-export const chatMemoryPanelOpenAtom = atom<boolean>(false)
+/** Chat 记忆面板是否打开（打开时自动关闭提示词侧栏） */
+export const chatMemoryPanelOpenAtom = atom(
+  (get): boolean => get(activeChatSidebarAtom) === 'memory',
+  (_get, set, next: boolean) => {
+    set(activeChatSidebarAtom, next ? 'memory' : null)
+  },
+)

@@ -69,6 +69,7 @@ test('Given 所有分类为空 When 判断 Then 返回 true', () => {
     表达风格: [],
     术语偏好: [],
     禁忌: [],
+    感兴趣话题: [],
     其他: [],
   }
   expect(isChatMemoryEmpty(empty)).toBe(true)
