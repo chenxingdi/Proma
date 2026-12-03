@@ -692,14 +692,14 @@ export function AgentSkillsView({
           ))}
         </div>}
 
-        {/* 搜索框 */}
-        <div className="flex h-8 flex-1 items-center gap-2 rounded-lg border border-border/60 bg-content-area px-3 transition-colors focus-within:border-primary/40">
+        {/* 搜索框：可收缩的按钮标签让搜索区优先吸收右侧边栏变窄后的空间。 */}
+        <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border/60 bg-content-area px-3 transition-colors focus-within:border-primary/40">
           <Search size={14} className="shrink-0 text-foreground/40" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={tab === 'skills' ? '搜索 Skills...' : tab === 'mcp' ? '搜索 MCP 服务器...' : '搜索记忆文件...'}
-            className="w-full bg-transparent text-[13px] text-foreground placeholder:text-foreground/35 focus:outline-none"
+            className="w-full min-w-0 bg-transparent text-[13px] text-foreground placeholder:text-foreground/35 focus:outline-none"
           />
         </div>
 
@@ -710,7 +710,7 @@ export function AgentSkillsView({
               <button
                 type="button"
                 disabled
-                className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-lg border border-dashed border-border/60 px-3 text-[13px] font-medium text-foreground/35"
+                className="flex h-8 shrink-0 cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-lg border border-dashed border-border/60 px-3 text-[13px] font-medium text-foreground/35"
               >
                 <Store size={14} />
                 <span>社区市场</span>
@@ -729,7 +729,7 @@ export function AgentSkillsView({
                   type="button"
                   onClick={() => void handleClassifySkills()}
                   disabled={classifyingSkills || data.skills.length === 0}
-                  className="flex h-8 items-center gap-1.5 rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {classifyingSkills ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                   <span>AI 分类</span>
@@ -740,7 +740,7 @@ export function AgentSkillsView({
             <button
               type="button"
               onClick={() => setShowImport(true)}
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04]"
+              className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04]"
             >
               <Plus size={14} />
               <span>导入</span>
@@ -754,7 +754,7 @@ export function AgentSkillsView({
             type="button"
             onClick={() => setShowCreateMcp(true)}
             title="在 MCP 管理界面添加服务器"
-            className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60"
+            className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60"
           >
             <Plus size={14} />
             <span>添加服务器</span>
