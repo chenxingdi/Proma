@@ -19,6 +19,17 @@ import { createDebouncedStringStorage } from '@/lib/debounced-storage'
 import { createJsonValueStorage, createSerializedMapStorage, decodeBooleanRecord } from '@/lib/serialized-map-storage'
 import type { DiffCollapsedGroupsState } from '@/lib/diff-collapsed-groups'
 import { pruneCollapsedGroups, sanitizeCollapsedGroups, setGroupExpanded } from '@/lib/diff-collapsed-groups'
+import {
+  hasLegacySidePanelPreference,
+  resolveSidePanelLayout,
+  resolveSidePanelOpen,
+  resolveSidePanelSplitRatio,
+  SIDE_PANEL_LAYOUT_KEY,
+  SIDE_PANEL_OPEN_KEY,
+  SIDE_PANEL_SPLIT_RATIO_KEY,
+  type SidePanelLayout,
+  type SidePanelPreferenceSources,
+} from '@/lib/side-panel-global-preferences'
 
 /** 活动状态 */
 export type ActivityStatus = 'pending' | 'running' | 'completed' | 'error' | 'backgrounded'
@@ -500,24 +511,29 @@ export const workspaceGitDiffRefreshVersionAtom = atom(0)
 
 // ===== 侧面板 Atoms =====
 
-/** 侧面板是否打开：按 Agent 会话持久化，未存储的会话默认打开。 */
-export const agentSidePanelOpenMapAtom = atomWithStorage<Record<string, boolean>>(
-  'proma-agent-sidepanel-open-by-session',
-  {},
+/** 新 Agent 会话的右侧面板基线宽度。 */
+const DEFAULT_AGENT_SIDE_PANEL_WIDTH = 460
+
+function sidePanelPreferenceSources(sessions: readonly import('@proma/shared').AgentSessionMeta[] = []): SidePanelPreferenceSources {
+  return {
+    getItem: (key: string) => typeof window === 'undefined' ? null : window.localStorage.getItem(key),
+    sessionUpdatedAt: Object.fromEntries(sessions.map((session) => [session.id, session.updatedAt])),
+  }
+}
+
+/**
+ * 侧边栏位置与开合是用户级偏好，所有会话共享一份。
+ *
+ * 全局键优先；旧版本按会话存储的值只在首次迁移时读取一次。模块初始化时会话
+ * 元数据还未加载，因此初始 atom 只读取全局键，旧值由 migrateSidePanelPreferencesAtom
+ * 在 AppShell 加载会话后迁移。
+ */
+export const agentSidePanelOpenAtom = atomWithStorage<boolean>(
+  SIDE_PANEL_OPEN_KEY,
+  true,
   undefined,
   { getOnInit: true },
 )
-
-/** 指定 Agent 会话的侧面板开关。 */
-export const agentSidePanelOpenAtomFamily = atomFamily((sessionId: string) => atom(
-  (get) => get(agentSidePanelOpenMapAtom)[sessionId] ?? true,
-  (_get, set, isOpen: boolean) => {
-    set(agentSidePanelOpenMapAtom, (previous) => ({ ...previous, [sessionId]: isOpen }))
-  },
-))
-
-/** 新 Agent 会话的右侧面板基线宽度；不继承旧版全局或其他会话的宽布局。 */
-const DEFAULT_AGENT_SIDE_PANEL_WIDTH = 460
 
 export interface AgentSidePanelLayout {
   width: number
@@ -525,73 +541,19 @@ export interface AgentSidePanelLayout {
   widePanelWidthOverride: number | null
 }
 
-export const MAX_PERSISTED_AGENT_SIDE_PANEL_LAYOUTS = 50
-
-/**
- * 仅保留最近活动的 Session 布局，防止 localStorage 随历史会话无限增长。
- * 会话元数据可用时按 updatedAt 排序；冷启动尚未加载元数据时按存储顺序兜底。
- * 正在写入的 Session 始终保留，即使其元数据尚未更新。
- */
-export function pruneAgentSidePanelLayouts(
-  layouts: Record<string, AgentSidePanelLayout>,
-  sessions: readonly AgentSessionMeta[],
-  activeSessionId?: string,
-): Record<string, AgentSidePanelLayout> {
-  const layoutIds = Object.keys(layouts)
-  const recentSessionIds = sessions.length === 0
-    ? layoutIds.slice(-MAX_PERSISTED_AGENT_SIDE_PANEL_LAYOUTS)
-    : sessions
-      .slice()
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, MAX_PERSISTED_AGENT_SIDE_PANEL_LAYOUTS)
-      .map((session) => session.id)
-  const retainedIds = new Set(recentSessionIds)
-
-  if (activeSessionId && !retainedIds.has(activeSessionId)) {
-    if (retainedIds.size === MAX_PERSISTED_AGENT_SIDE_PANEL_LAYOUTS) {
-      const oldestRetainedId = sessions.length === 0
-        ? recentSessionIds[0]
-        : recentSessionIds.at(-1)
-      retainedIds.delete(oldestRetainedId!)
-    }
-    retainedIds.add(activeSessionId)
-  }
-
-  const entries = Object.entries(layouts).filter(([sessionId]) => retainedIds.has(sessionId))
-  if (entries.length === layoutIds.length) return layouts
-  return Object.fromEntries(entries)
+export const DEFAULT_SIDE_PANEL_LAYOUT: AgentSidePanelLayout = {
+  width: DEFAULT_AGENT_SIDE_PANEL_WIDTH,
+  hasOpenedWideWorkspace: false,
+  widePanelWidthOverride: null,
 }
 
-/** 右侧工作区布局：按 Agent Session 持久化，包含普通与宽视图的尺寸。 */
-export const agentSidePanelLayoutMapAtom = atomWithStorage<Record<string, AgentSidePanelLayout>>(
-  'proma-agent-workspace-layout-by-session',
-  {},
+/** 右侧工作区布局：全局偏好，所有会话共享普通与宽视图的尺寸。 */
+export const agentSidePanelLayoutAtom = atomWithStorage<AgentSidePanelLayout>(
+  SIDE_PANEL_LAYOUT_KEY,
+  DEFAULT_SIDE_PANEL_LAYOUT,
   undefined,
   { getOnInit: true },
 )
-
-/** 指定 Agent Session 的右侧工作区布局。 */
-export const agentSidePanelLayoutAtomFamily = atomFamily((sessionId: string) => atom(
-  (get) => get(agentSidePanelLayoutMapAtom)[sessionId] ?? {
-    width: DEFAULT_AGENT_SIDE_PANEL_WIDTH,
-    hasOpenedWideWorkspace: false,
-    widePanelWidthOverride: null,
-  },
-  (get, set, update: AgentSidePanelLayout | ((previous: AgentSidePanelLayout) => AgentSidePanelLayout)) => {
-    set(agentSidePanelLayoutMapAtom, (previous) => {
-      const current = previous[sessionId] ?? {
-        width: DEFAULT_AGENT_SIDE_PANEL_WIDTH,
-        hasOpenedWideWorkspace: false,
-        widePanelWidthOverride: null,
-      }
-      const next = typeof update === 'function' ? update(current) : update
-      const nextLayouts = { ...previous, [sessionId]: next }
-      return Object.keys(nextLayouts).length > MAX_PERSISTED_AGENT_SIDE_PANEL_LAYOUTS
-        ? pruneAgentSidePanelLayouts(nextLayouts, get(agentSessionsAtom), sessionId)
-        : nextLayouts
-    })
-  },
-))
 
 /** 文件来源选择：按会话持久化，未存储的会话默认显示项目文件。 */
 export type AgentFileSourceFilter = 'session' | 'project'
@@ -805,15 +767,11 @@ export function getTerminalIdFromSidePanelTab(tab: AgentSidePanelTab | 'terminal
   return tab.startsWith('terminal:') ? tab.slice('terminal:'.length) : null
 }
 
-/** 当前会话的侧面板是否打开，并将写入定向到当前会话。 */
+/** 当前会话的侧面板是否打开；状态为全局偏好，切换会话不会重置。 */
 export const currentSessionSidePanelOpenAtom = atom(
-  (get) => {
-    const currentId = get(currentAgentSessionIdAtom)
-    return currentId ? get(agentSidePanelOpenAtomFamily(currentId)) : false
-  },
-  (get, set, isOpen: boolean) => {
-    const currentId = get(currentAgentSessionIdAtom)
-    if (currentId) set(agentSidePanelOpenAtomFamily(currentId), isOpen)
+  (get) => get(agentSidePanelOpenAtom),
+  (_get, set, isOpen: boolean) => {
+    set(agentSidePanelOpenAtom, isOpen)
   },
 )
 
@@ -874,13 +832,26 @@ export function isRestorableSidePanelTab(tab: string): tab is AgentSidePanelBase
 /** 当前 renderer 运行期内的右侧双 Pane 状态；动态 Tab 失效时由 SidePanel 主动清理。 */
 export const agentSidePanelSplitMapAtom = atom<Map<string, RightWorkspaceSplitState>>(new Map())
 
-/** 双 Pane 分隔比例按 Session 持久化，但不持久化可能在重启后失效的动态 Tab ID。 */
-export const agentSidePanelSplitRatioMapAtom = atomWithStorage<Record<string, number>>(
-  'proma-agent-workspace-split-ratio-by-session',
-  {},
+/** 双 Pane 分隔比例：全局偏好；动态 Tab ID 仍只存在于运行期 Map。 */
+export const agentSidePanelSplitRatioAtom = atomWithStorage<number>(
+  SIDE_PANEL_SPLIT_RATIO_KEY,
+  0.5,
   undefined,
   { getOnInit: true },
 )
+
+/**
+ * 会话元数据加载后把旧版按会话的侧边栏偏好迁移到全局键。
+ * 只在全局键缺失且存在旧数据时写入，因此不会覆盖用户迁移后的新选择。
+ */
+export const migrateSidePanelPreferencesAtom = atom(null, (get, set) => {
+  if (typeof window === 'undefined') return
+  const sources = sidePanelPreferenceSources(get(agentSessionsAtom))
+  if (!hasLegacySidePanelPreference(sources)) return
+  set(agentSidePanelOpenAtom, resolveSidePanelOpen(sources, get(agentSidePanelOpenAtom)))
+  set(agentSidePanelLayoutAtom, resolveSidePanelLayout(sources, get(agentSidePanelLayoutAtom)))
+  set(agentSidePanelSplitRatioAtom, resolveSidePanelSplitRatio(sources, get(agentSidePanelSplitRatioAtom)))
+})
 
 /** Agent 历史中的 Skill 引用请求在 Skills Tab 内打开对应详情。 */
 export interface SkillDetailNavigationRequest {
@@ -901,7 +872,7 @@ export const openWorkspaceComponentAtom = atom(
     set(agentSessionComponentTabsAtomFamily(sessionId), (previous) => (
       previous.includes(component) ? previous : [...previous, component]
     ))
-    set(agentSidePanelOpenAtomFamily(sessionId), true)
+    set(agentSidePanelOpenAtom, true)
     set(agentDiffPanelTabAtom, (previous) => {
       if (previous.get(sessionId) === component) return previous
       const next = new Map(previous)
@@ -923,7 +894,7 @@ export const revealChangedWorkspaceComponentAtom = atom(
     ))
 
     const activeTab = get(agentDiffPanelTabAtom).get(sessionId)
-    const panelOpen = get(agentSidePanelOpenAtomFamily(sessionId))
+    const panelOpen = get(agentSidePanelOpenAtom)
     // MCP 的受控配置成功后必须让 Tab 可见，但配置结果不应打断用户正在阅读
     // 文件、变更或其他工作区内容。右侧已打开时仅添加 Tab；尚未打开时才以 MCP 打开。
     if (component === 'mcp' && panelOpen) return
@@ -931,7 +902,7 @@ export const revealChangedWorkspaceComponentAtom = atom(
     const preservesUserFocus = panelOpen && isUserPriorityWorkspaceComponentTab(activeTab)
     if (preservesUserFocus) return
 
-    set(agentSidePanelOpenAtomFamily(sessionId), true)
+    set(agentSidePanelOpenAtom, true)
     set(agentDiffPanelTabAtom, (previous) => {
       if (previous.get(sessionId) === component) return previous
       const next = new Map(previous)

@@ -66,3 +66,21 @@ test('Given 目录中的 GitHub 卡片 When 读取 OAuth 元数据 Then 要求 C
   expect(github.entry.oauth?.clientSecretRequired).toBe(true)
   expect(github.entry.oauth?.registrationEndpoint).toBeUndefined()
 })
+
+test('Given the MCP connection catalog When listing the Amap preset Then it requires only the Amap Web Service API key with the official console link', () => {
+  const amap = credentialIntegration('amap-maps-mcp')
+
+  expect(amap.name).toBe('高德地图')
+  expect(amap.iconSlug).toBe('asset:amap')
+  expect(amap.entry).toEqual({
+    type: 'stdio',
+    command: 'npx',
+    args: ['-y', '@amap/amap-maps-mcp-server'],
+    enabled: false,
+  })
+  expect(amap.credential).toMatchObject({
+    envName: 'AMAP_MAPS_API_KEY',
+    credentialStorageUrl: 'https://lbs.amap.com/',
+    acquisitionUrl: 'https://lbs.amap.com/api/webservice/create-project-and-key',
+  })
+})

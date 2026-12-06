@@ -51,7 +51,7 @@ import {
   agentSelectedWorktreeAtom,
   agentNonGitFileChangesAtom,
   agentFileChangesCurrentRunAtom,
-  agentSidePanelOpenAtomFamily,
+  agentSidePanelOpenAtom,
   revealChangedWorkspaceComponentAtom,
   agentSideDelegationMapAtom,
   agentSidePanelSplitMapAtom,
@@ -780,7 +780,7 @@ export function useGlobalAgentListeners(): void {
           store.set(agentSideDelegationMapAtom, (previous) => (
             selectDelegatedSession(previous, upserted.parentSessionId!, upserted.id)
           ))
-          store.set(agentSidePanelOpenAtomFamily(upserted.parentSessionId), true)
+          store.set(agentSidePanelOpenAtom, true)
           store.set(agentDiffPanelTabAtom, (previous) => {
             const next = new Map(previous)
             next.set(upserted.parentSessionId!, getDelegationSidePanelTab())
@@ -1791,7 +1791,7 @@ export function useGlobalAgentListeners(): void {
               ? store.get(agentSidePanelSplitMapAtom).get(completionParentSessionId) ?? null
               : null,
             sidePanelOpen: completionParentSessionId
-              ? store.get(agentSidePanelOpenAtomFamily(completionParentSessionId))
+              ? store.get(agentSidePanelOpenAtom)
               : false,
           }
           const updateDelegatedAttention = (windowHasFocus: boolean): void => {

@@ -68,7 +68,7 @@ import {
   agentSessionDraftHtmlAtom,
   agentTerminalTabsAtom,
   agentSidePanelSplitMapAtom,
-  agentSidePanelSplitRatioMapAtom,
+  agentSidePanelSplitRatioAtom,
 } from '@/atoms/agent-atoms'
 import {
   getBrowserSidePanelTab,
@@ -911,11 +911,11 @@ export function SidePanel({ sessionId, sessionPath, activeTab, onTabChange, widt
         ? 'files'
         : activeTab
   const [splitMap, setSplitMap] = useAtom(agentSidePanelSplitMapAtom)
-  const [splitRatioMap, setSplitRatioMap] = useAtom(agentSidePanelSplitRatioMapAtom)
+  const [splitRatio, setSplitRatio] = useAtom(agentSidePanelSplitRatioAtom)
   const split = splitMap.get(sessionId) ?? null
   const splitMapRef = React.useRef(splitMap)
   splitMapRef.current = splitMap
-  const savedSplitRatio = clampRightWorkspaceSplitRatio(splitRatioMap[sessionId] ?? 0.5)
+  const savedSplitRatio = clampRightWorkspaceSplitRatio(splitRatio)
 
   const updateSplit = React.useCallback((next: RightWorkspaceSplitState | null) => {
     setSplitMap((previous) => {
@@ -1442,8 +1442,8 @@ export function SidePanel({ sessionId, sessionPath, activeTab, onTabChange, widt
   }, [handleWorkspaceTabChange, split, updateSplit])
 
   const persistSplitRatio = React.useCallback((ratio: number) => {
-    setSplitRatioMap((previous) => ({ ...previous, [sessionId]: clampRightWorkspaceSplitRatio(ratio) }))
-  }, [sessionId, setSplitRatioMap])
+    setSplitRatio(clampRightWorkspaceSplitRatio(ratio))
+  }, [setSplitRatio])
 
   const handleSplitDividerMouseDown = React.useCallback((event: React.MouseEvent) => {
     if (!split) return

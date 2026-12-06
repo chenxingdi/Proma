@@ -27,7 +27,7 @@ import { activeViewAtom } from '@/atoms/active-view'
 import { registerShortcut } from '@/lib/shortcut-registry'
 import {
   agentDiffPanelTabAtom,
-  agentSidePanelOpenAtomFamily,
+  agentSidePanelOpenAtom,
   currentSessionSidePanelOpenAtom,
   getBrowserSidePanelTab,
 } from '@/atoms/agent-atoms'
@@ -96,7 +96,7 @@ export function MainArea(): React.ReactElement {
     )
     if (shouldActivateAgentBrowserTab) {
       handledBrowserActivityIdsRef.current.set(state.sessionId, activity!.id)
-      store.set(agentSidePanelOpenAtomFamily(state.sessionId), true)
+      store.set(agentSidePanelOpenAtom, true)
       setAgentSidePanelTabMap((previous) => {
         const next = new Map(previous)
         next.set(state.sessionId, getBrowserSidePanelTab(state.activeTabId))
@@ -115,7 +115,7 @@ export function MainArea(): React.ReactElement {
     // WebContentsView 不在 React DOM 中；点击后台 Browser Pane 的网页正文只能由主进程
     // 把原生 focus 映射回右侧 Pane/Tab 焦点。后台 Agent Session 不得借此抢前台。
     if (activeTab?.type !== 'agent' || activeTab.sessionId !== change.sessionId) return
-    store.set(agentSidePanelOpenAtomFamily(change.sessionId), true)
+    store.set(agentSidePanelOpenAtom, true)
     setAgentSidePanelTabMap((previous) => {
       if (previous.get(change.sessionId) === getBrowserSidePanelTab(change.tabId)) return previous
       const next = new Map(previous)

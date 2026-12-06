@@ -113,7 +113,7 @@ import {
   allPendingPermissionRequestsAtom,
   allPendingExitPlanRequestsAtom,
   agentDiffPanelTabAtom,
-  agentSidePanelOpenAtomFamily,
+  agentSidePanelOpenAtom,
   agentSideTemporaryAgentMapAtom,
   getExplorationSidePanelTab,
 } from '@/atoms/agent-atoms'
@@ -607,7 +607,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
   const setPromptSuggestions = useSetAtom(agentPromptSuggestionsAtom)
   const setAgentSessions = useSetAtom(agentSessionsAtom)
   const setSidePanelTabMap = useSetAtom(agentDiffPanelTabAtom)
-  const setSidePanelOpen = useSetAtom(agentSidePanelOpenAtomFamily(sessionId))
+  const setSidePanelOpen = useSetAtom(agentSidePanelOpenAtom)
   const setSideTemporaryAgentMap = useSetAtom(agentSideTemporaryAgentMapAtom)
   const openSession = useOpenSession()
   const setAttachedDirsMap = useSetAtom(agentAttachedDirectoriesMapAtom)

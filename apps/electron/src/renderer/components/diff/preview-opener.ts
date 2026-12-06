@@ -21,7 +21,7 @@ import {
   sessionViewStateMapAtom,
   tabsAtom,
 } from '@/atoms/tab-atoms'
-import { agentDiffPanelTabAtom, agentSidePanelOpenAtomFamily, getPreviewSidePanelTab } from '@/atoms/agent-atoms'
+import { agentDiffPanelTabAtom, agentSidePanelOpenAtom, getPreviewSidePanelTab } from '@/atoms/agent-atoms'
 
 /** Jotai store 类型（从 useStore 推导，避免直接 import 内部 Store 类型） */
 type JotaiStore = ReturnType<typeof useStore>
@@ -60,7 +60,7 @@ export function openPreviewInStore(store: JotaiStore, sessionId: string, file: P
     return next
   })
   // 所有入口都复用同一右侧工作区，并以会话为粒度隔离预览状态。
-  store.set(agentSidePanelOpenAtomFamily(sessionId), true)
+  store.set(agentSidePanelOpenAtom, true)
   store.set(agentDiffPanelTabAtom, (prev) => {
     const next = new Map(prev)
     next.set(sessionId, getPreviewSidePanelTab(previewId))
@@ -111,7 +111,7 @@ export function tearOffPreviewToSplit(store: JotaiStore, tabId: string): void {
     next.set(sessionId, true)
     return next
   })
-  store.set(agentSidePanelOpenAtomFamily(sessionId), true)
+  store.set(agentSidePanelOpenAtom, true)
   store.set(agentDiffPanelTabAtom, (prev) => {
     const next = new Map(prev)
     next.set(sessionId, 'preview')

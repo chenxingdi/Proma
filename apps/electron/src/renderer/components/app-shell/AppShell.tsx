@@ -12,7 +12,7 @@ import { LeftSidebar } from './LeftSidebar'
 import { RightSidePanel } from './RightSidePanel'
 import { MainArea } from '@/components/tabs/MainArea'
 import { appModeAtom } from '@/atoms/app-mode'
-import { agentDiffCollapsedGroupsAtom, agentDiffPanelTabAtom, agentSessionComponentOpenMapAtom, agentSessionsAtom, agentSidePanelLayoutAtomFamily, agentSidePanelLayoutMapAtom, agentSidePanelSplitMapAtom, currentAgentSessionIdAtom, currentSessionSidePanelOpenAtom, isWorkspaceComponentTab, pruneAgentDiffCollapsedGroups, pruneAgentSidePanelLayouts, fileBrowserExpandedPathsAtom, fileBrowserScrollTopMapAtom, pruneFileBrowserStateMap } from '@/atoms/agent-atoms'
+import { agentDiffCollapsedGroupsAtom, agentDiffPanelTabAtom, agentSessionComponentOpenMapAtom, agentSessionsAtom, agentSidePanelLayoutAtom, agentSidePanelSplitMapAtom, currentAgentSessionIdAtom, currentSessionSidePanelOpenAtom, isWorkspaceComponentTab, migrateSidePanelPreferencesAtom, pruneAgentDiffCollapsedGroups, fileBrowserExpandedPathsAtom, fileBrowserScrollTopMapAtom, pruneFileBrowserStateMap } from '@/atoms/agent-atoms'
 import { leftSidebarWidthAtom } from '@/atoms/sidebar-atoms'
 import { sidebarCollapsedAtom } from '@/atoms/tab-atoms'
 import { clampRightPanelWidth, getRightPanelMaxWidth } from './right-panel-layout'
@@ -180,14 +180,14 @@ export function AppShell(): React.ReactElement {
     document.addEventListener('mouseup', onMouseUp)
   }, [clampedLeftSidebarWidth, setLeftSidebarWidth])
 
-  // 右侧工作区可拖拽到应用视口的 3/5；每个 Session 恢复自己的普通与宽视图布局。
+  // 右侧工作区可拖拽到应用视口的 3/5；普通与宽视图布局为全局偏好，所有会话共享。
   const agentSessions = useAtomValue(agentSessionsAtom)
-  const setRightPanelLayouts = useSetAtom(agentSidePanelLayoutMapAtom)
+  const migrateSidePanelPreferences = useSetAtom(migrateSidePanelPreferencesAtom)
   const setFileBrowserExpandedPaths = useSetAtom(fileBrowserExpandedPathsAtom)
   const setFileBrowserScrollTopMap = useSetAtom(fileBrowserScrollTopMapAtom)
   const setDiffCollapsedGroups = useSetAtom(agentDiffCollapsedGroupsAtom)
   const setRightPanelSplitMap = useSetAtom(agentSidePanelSplitMapAtom)
-  const [rightPanelLayout, setRightPanelLayout] = useAtom(agentSidePanelLayoutAtomFamily(currentSessionId ?? ''))
+  const [rightPanelLayout, setRightPanelLayout] = useAtom(agentSidePanelLayoutAtom)
   const [viewportWidth, setViewportWidth] = React.useState(() => window.innerWidth)
   const dragging = React.useRef(false)
   const currentSessionIdRef = React.useRef(currentSessionId)
@@ -243,10 +243,9 @@ export function AppShell(): React.ReactElement {
   }, [currentSessionId])
 
   React.useEffect(() => {
-    setRightPanelLayouts((previous) => pruneAgentSidePanelLayouts(previous, agentSessions, currentSessionId ?? undefined))
-    // 冷启动时会话列表先是空数组，此时清理会把所有会话已持久化的面板状态全部删掉，
-    // 表现就是每次重开应用都回到默认。等会话元数据就绪后再执行清理。
+    // 冷启动时会话列表先是空数组，迁移需要 updatedAt 才能选出最近使用的会话。
     if (agentSessions.length === 0) return
+    migrateSidePanelPreferences()
     const retainedSessionIds = new Set(agentSessions.map((session) => session.id))
     if (currentSessionId) retainedSessionIds.add(currentSessionId)
     setFileBrowserExpandedPaths((previous) => pruneFileBrowserStateMap(previous, retainedSessionIds))
@@ -256,7 +255,7 @@ export function AppShell(): React.ReactElement {
       const next = new Map([...previous].filter(([sessionId]) => retainedSessionIds.has(sessionId)))
       return next.size === previous.size ? previous : next
     })
-  }, [agentSessions, currentSessionId, setDiffCollapsedGroups, setFileBrowserExpandedPaths, setFileBrowserScrollTopMap, setRightPanelLayouts, setRightPanelSplitMap])
+  }, [agentSessions, currentSessionId, migrateSidePanelPreferences, setDiffCollapsedGroups, setFileBrowserExpandedPaths, setFileBrowserScrollTopMap, setRightPanelSplitMap])
 
   React.useEffect(() => {
     // 分屏本身是临时宽布局，不能因为其中一个 Pane 是 Browser/Preview 就污染退出后的宽度。

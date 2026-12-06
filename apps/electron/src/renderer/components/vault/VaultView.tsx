@@ -25,7 +25,7 @@ import { insertAgentInputQuote } from '@/lib/agent-input-quote'
 import { useFocusAgentSessionInput } from '@/hooks/useFocusAgentSessionInput'
 import {
   agentDiffPanelTabAtom,
-  agentSidePanelOpenAtomFamily,
+  agentSidePanelOpenAtom,
 } from '@/atoms/agent-atoms'
 import {
   agentSideChatMapAtom,
@@ -316,7 +316,7 @@ function VaultMarkdownEditor({
   const setConversationDrafts = useSetAtom(conversationDraftsAtom)
   const setChatQuotedSelectionMap = useSetAtom(conversationQuotedSelectionMapAtom)
   const setSideChatMap = useSetAtom(agentSideChatMapAtom)
-  const setSidePanelOpen = useSetAtom(agentSidePanelOpenAtomFamily(sessionId ?? 'standalone'))
+  const setSidePanelOpen = useSetAtom(agentSidePanelOpenAtom)
   const setSidePanelTabMap = useSetAtom(agentDiffPanelTabAtom)
   const focusAgentSessionInput = useFocusAgentSessionInput()
   // Keep the reading position per surface and per note, so switching the center

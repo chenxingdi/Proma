@@ -56,8 +56,7 @@ import {
   agentNonGitFileChangesAtom,
   agentFileChangesCurrentRunAtom,
   agentDiffDataAtom,
-  agentSidePanelOpenMapAtom,
-  agentSidePanelOpenAtomFamily,
+  agentSidePanelOpenAtom,
   agentSideDelegationMapAtom,
   agentSidePanelSplitMapAtom,
   getDelegationSidePanelTab,
@@ -667,13 +666,11 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
   const sideDelegationMap = useAtomValue(agentSideDelegationMapAtom)
   const diffPanelTabMap = useAtomValue(agentDiffPanelTabAtom)
   const sidePanelSplitMap = useAtomValue(agentSidePanelSplitMapAtom)
-  const sidePanelOpenMap = useAtomValue(agentSidePanelOpenMapAtom)
+  const isSidePanelOpen = useAtomValue(agentSidePanelOpenAtom)
   const activeParentSessionId = currentAgentSessionId ?? ''
   const activeRightWorkspaceTab = diffPanelTabMap.get(activeParentSessionId)
   const activeRightWorkspaceSplit = sidePanelSplitMap.get(activeParentSessionId) ?? null
-  const isActiveSidePanelOpen = activeParentSessionId
-    ? sidePanelOpenMap[activeParentSessionId] ?? true
-    : false
+  const isActiveSidePanelOpen = activeParentSessionId ? isSidePanelOpen : false
   const isDelegationVisible = isDelegationObservationVisible(
     isActiveSidePanelOpen,
     activeRightWorkspaceTab,
@@ -804,7 +801,6 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
   const setNonGitFileChanges = useSetAtom(agentNonGitFileChangesAtom)
   const setFileChangesCurrentRun = useSetAtom(agentFileChangesCurrentRunAtom)
   const setDiffData = useSetAtom(agentDiffDataAtom)
-  const setAgentSidePanelOpenMap = useSetAtom(agentSidePanelOpenMapAtom)
   const setStreamingStates = useSetAtom(agentStreamingStatesAtom)
   const setLiveMessagesMap = useSetAtom(liveMessagesMapAtom)
   const setSessionPendingFiles = useSetAtom(agentSessionPendingFilesAtom)
@@ -859,12 +855,6 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
     setNonGitFileChanges(deleteKey)
     setFileChangesCurrentRun(deleteKey)
     setDiffData(deleteKey)
-    setAgentSidePanelOpenMap((prev) => {
-      if (!(id in prev)) return prev
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
     setSessionChannelMap(deleteKey)
     setSessionModelMap(deleteKey)
     // 会话工作目录路径：不清理会导致右侧文件面板继续用已删除目录请求 list-directory
@@ -899,12 +889,11 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
     agentSessionDraftAtomFamily.remove(id)
     agentSessionDraftHtmlAtomFamily.remove(id)
     agentPendingFilesAtomFamily.remove(id)
-    agentSidePanelOpenAtomFamily.remove(id)
     sessionPersistedPermissionModeAtom.remove(id)
     sessionExistsAtom.remove(id)
 
     clearPreviewCacheForSession(id)
-  }, [clearBrowserSessionState, setConvModels, setConvContextLength, setConvThinking, setConvParallel, setConvPromptId, setPreviewPanelOpen, setPreviewFile, setPreviewFiles, setPreviewContentRefreshVersion, setPreviewResolvedPaths, setConversationQuotedSelections, setAgentSideChatMap, setDiffPanelTab, setDiffRefreshVersion, setDiffUnseen, setDiffUnseenFiles, setNonGitFileChanges, setFileChangesCurrentRun, setDiffData, setAgentSidePanelOpenMap, setSessionChannelMap, setSessionModelMap, setSessionPathMap, setSessionViewStateMap, setStreamingStates, setLiveMessagesMap, setSessionPendingFiles, store])
+  }, [clearBrowserSessionState, setConvModels, setConvContextLength, setConvThinking, setConvParallel, setConvPromptId, setPreviewPanelOpen, setPreviewFile, setPreviewFiles, setPreviewContentRefreshVersion, setPreviewResolvedPaths, setConversationQuotedSelections, setAgentSideChatMap, setDiffPanelTab, setDiffRefreshVersion, setDiffUnseen, setDiffUnseenFiles, setNonGitFileChanges, setFileChangesCurrentRun, setDiffData, setSessionChannelMap, setSessionModelMap, setSessionPathMap, setSessionViewStateMap, setStreamingStates, setLiveMessagesMap, setSessionPendingFiles, store])
 
   const currentWorkspaceSlug = React.useMemo(() => {
     if (!currentWorkspaceId) return null
@@ -1735,7 +1724,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
             store.set(agentSideDelegationMapAtom, (previous) => (
               selectDelegatedSession(previous, parentSession.id, selectedSession.id)
             ))
-            store.set(agentSidePanelOpenAtomFamily(parentSession.id), true)
+            store.set(agentSidePanelOpenAtom, true)
             rememberStopGenerationTarget({ kind: 'agent', sessionId: selectedSession.id })
             setUnviewedDelegatedCompleted((prev) => (
               markSessionCompletionViewed(prev, selectedSession.id)

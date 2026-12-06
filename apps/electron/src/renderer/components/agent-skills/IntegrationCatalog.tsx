@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { ChartCandlestick, Check, CircleDashed, Cloud, FileText, Mail, Orbit, Plane, Search, Terminal, TrendingUp, Unplug } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
+import amapIcon from '@/assets/integrations/amap.png'
 import tavilyIcon from '@/assets/integrations/tavily.png'
 import braveIcon from '@/assets/integrations/brave.svg'
 import exaIcon from '@/assets/integrations/exa.png'
@@ -201,6 +202,7 @@ function IntegrationCard({ name, description, capabilities, iconSlug, status, st
   }[iconSlug]
 
   const localIcon = {
+    'asset:amap': amapIcon,
     'asset:brave': braveIcon,
     'asset:tavily': tavilyIcon,
     'asset:exa': exaIcon,
