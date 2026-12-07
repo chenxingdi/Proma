@@ -55,33 +55,80 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
   React.useEffect(() => {
     const host = hostRef.current
     if (!visible || !host) return
-    const map = L.map(host, { scrollWheelZoom: false })
-    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION, subdomains: TILE_SUBDOMAINS }).addTo(map)
-    // 先把坐标统一转换到底图坐标系，再画线和点、计算视野
-    const placed = payload.markers.map((m) => ({ m, p: toTileCrs(m, payload.crs, TILE_CRS) }))
-    const routeLatLngs: L.LatLngExpression[] = []
-    if (payload.route) {
-      const parsed = parsePolyline(payload.route.polyline)
-      if (parsed) {
-        const from = payload.route.crs ?? payload.crs
-        for (const point of parsed) {
-          const marker: MapMarker = { name: '', lat: point.lat, lng: point.lng, crs: from }
-          const p = toTileCrs(marker, payload.crs, TILE_CRS)
-          routeLatLngs.push([p.lat, p.lng])
+
+    // 侧边栏展开/收起或分栏拖动会改变卡片宽度。Leaflet 缓存了初始化时的容器尺寸，
+    // 这里在容器尺寸变化后主动重算瓦片布局和视野，避免地图只画到一半。
+    let map: L.Map | null = null
+    let resizeObserver: ResizeObserver | null = null
+    let animationFrame = 0
+    let retryFrame = 0
+    let disposed = false
+
+    const initialize = (): boolean => {
+      if (map || disposed || !host.isConnected) return false
+      const { width, height } = host.getBoundingClientRect()
+      if (width <= 0 || height <= 0) return false
+
+      map = L.map(host, { scrollWheelZoom: false })
+      L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION, subdomains: TILE_SUBDOMAINS }).addTo(map)
+      // 先把坐标统一转换到底图坐标系，再画线和点、计算视野
+      const placed = payload.markers.map((m) => ({ m, p: toTileCrs(m, payload.crs, TILE_CRS) }))
+      const routeLatLngs: L.LatLngExpression[] = []
+      if (payload.route) {
+        const parsed = parsePolyline(payload.route.polyline)
+        if (parsed) {
+          const from = payload.route.crs ?? payload.crs
+          for (const point of parsed) {
+            const marker: MapMarker = { name: '', lat: point.lat, lng: point.lng, crs: from }
+            const p = toTileCrs(marker, payload.crs, TILE_CRS)
+            routeLatLngs.push([p.lat, p.lng])
+          }
+          L.polyline(routeLatLngs, { color: '#2563eb', weight: 4, opacity: 0.85 }).addTo(map)
         }
-        L.polyline(routeLatLngs, { color: '#2563eb', weight: 4, opacity: 0.85 }).addTo(map)
       }
+      for (const { m, p } of placed) {
+        L.circleMarker([p.lat, p.lng], { radius: 7 }).bindTooltip(m.name).addTo(map)
+      }
+      const points = routeLatLngs.length > 0
+        ? routeLatLngs.map((x) => L.latLng(x as [number, number]))
+        : placed.map(({ p }) => L.latLng(p.lat, p.lng))
+      const first = points[0]
+      if (points.length === 1 && first) map.setView(first, 14)
+      else map.fitBounds(L.latLngBounds(points), { padding: [24, 24] })
+      map.invalidateSize()
+      return true
     }
-    for (const { m, p } of placed) {
-      L.circleMarker([p.lat, p.lng], { radius: 7 }).bindTooltip(m.name).addTo(map)
+
+    const scheduleResize = (): void => {
+      if (animationFrame) cancelAnimationFrame(animationFrame)
+      animationFrame = requestAnimationFrame(() => {
+        animationFrame = 0
+        if (initialize()) return
+        const activeMap = map
+        if (!activeMap) return
+        activeMap.invalidateSize({ animate: false })
+        // 容器从 0 宽恢复后，重新 fitBounds 让路线重新居中。
+        const bounds = activeMap.getBounds()
+        if (bounds.isValid()) activeMap.fitBounds(bounds, { padding: [24, 24], animate: false })
+      })
     }
-    const points = routeLatLngs.length > 0
-      ? routeLatLngs.map((x) => L.latLng(x as [number, number]))
-      : placed.map(({ p }) => L.latLng(p.lat, p.lng))
-    const first = points[0]
-    if (points.length === 1 && first) map.setView(first, 14)
-    else map.fitBounds(L.latLngBounds(points), { padding: [24, 24] })
-    return () => { map.remove() }
+
+    if (!initialize()) {
+      resizeObserver = new ResizeObserver(scheduleResize)
+      resizeObserver.observe(host)
+      retryFrame = requestAnimationFrame(scheduleResize)
+    } else {
+      resizeObserver = new ResizeObserver(scheduleResize)
+      resizeObserver.observe(host)
+    }
+
+    return () => {
+      disposed = true
+      resizeObserver?.disconnect()
+      if (animationFrame) cancelAnimationFrame(animationFrame)
+      if (retryFrame) cancelAnimationFrame(retryFrame)
+      map?.remove()
+    }
   }, [visible, payload])
 
   return (
