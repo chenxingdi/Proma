@@ -8,13 +8,14 @@ import * as React from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { DefaultResultRenderer } from './default-result'
-import { gcj02ToWgs84, parseMapResult, parsePolyline, toTileCrs, type MapCrs, type MapMarker, type MapPayload } from './map-result-parse'
+import { parseMapResult, parsePolyline, toTileCrs, type MapCrs, type MapMarker, type MapPayload } from './map-result-parse'
 
-// 瓦片源：OSM 公共瓦片有使用政策，正式发布前建议换成自己的服务商
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-const TILE_ATTRIBUTION = '© OpenStreetMap contributors'
-// 瓦片使用的坐标系：OSM 是 wgs84。若以后换成高德瓦片，改为 'gcj02'，高德坐标就不再转换
-const TILE_CRS: MapCrs = 'wgs84'
+// 瓦片源：高德公开瓦片（无需 Key）。正式发布前请自行核对其使用条款。
+const TILE_URL = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}'
+const TILE_SUBDOMAINS = '1234'
+const TILE_ATTRIBUTION = '© 高德地图'
+// 高德瓦片本身就是 GCJ-02，高德坐标无需转换直接绘制
+const TILE_CRS: MapCrs = 'gcj02'
 
 interface MapResultRendererProps {
   result: string
@@ -55,7 +56,7 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
     const host = hostRef.current
     if (!visible || !host) return
     const map = L.map(host, { scrollWheelZoom: false })
-    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map)
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION, subdomains: TILE_SUBDOMAINS }).addTo(map)
     // 先把坐标统一转换到底图坐标系，再画线和点、计算视野
     const placed = payload.markers.map((m) => ({ m, p: toTileCrs(m, payload.crs, TILE_CRS) }))
     const routeLatLngs: L.LatLngExpression[] = []
@@ -64,7 +65,8 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
       if (parsed) {
         const from = payload.route.crs ?? payload.crs
         for (const point of parsed) {
-          const p = from === TILE_CRS ? point : gcj02ToWgs84(point.lat, point.lng)
+          const marker: MapMarker = { name: '', lat: point.lat, lng: point.lng, crs: from }
+          const p = toTileCrs(marker, payload.crs, TILE_CRS)
           routeLatLngs.push([p.lat, p.lng])
         }
         L.polyline(routeLatLngs, { color: '#2563eb', weight: 4, opacity: 0.85 }).addTo(map)
