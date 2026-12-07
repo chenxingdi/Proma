@@ -262,6 +262,16 @@ export function getMcpOAuthCredentialsPath(): string {
 }
 
 /**
+ * 获取全局 MCP 配置文件路径。
+ *
+ * 全局 MCP 跨工作区共享，与各工作区的 mcp.json 分离；
+ * 读取时会合并进工作区配置，写回时不会污染工作区文件。
+ */
+export function getGlobalMcpPath(): string {
+  return join(getConfigDir(), 'global-mcp.json')
+}
+
+/**
  * 获取 Agent 会话索引文件路径
  *
  * @returns ~/.proma/agent-sessions.json

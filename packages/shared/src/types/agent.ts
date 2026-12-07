@@ -996,6 +996,8 @@ export interface McpServerEntry {
   oauth?: McpOAuthConfiguration
   /** 是否为内置 MCP（不可删除，仅可配置 env） */
   isBuiltin?: boolean
+  /** 是否来自全局 MCP 配置（跨工作区共享，UI 只读） */
+  isGlobal?: boolean
   /** 卡片 Logo（data URL，形如 data:image/png;base64,...） */
   logo?: string
   /** 最后一次测试结果 */
