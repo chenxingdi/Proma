@@ -710,7 +710,7 @@ export function AgentSkillsView({
               <button
                 type="button"
                 disabled
-                className="flex h-8 cursor-not-allowed items-center gap-1.5 rounded-lg border border-dashed border-border/60 px-3 text-[13px] font-medium text-foreground/35"
+                className="flex h-8 shrink-0 cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-lg border border-dashed border-border/60 px-3 text-[13px] font-medium text-foreground/35"
               >
                 <Store size={14} />
                 <span>社区市场</span>
@@ -729,7 +729,7 @@ export function AgentSkillsView({
                   type="button"
                   onClick={() => void handleClassifySkills()}
                   disabled={classifyingSkills || data.skills.length === 0}
-                  className="flex h-8 items-center gap-1.5 rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {classifyingSkills ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                   <span>AI 分类</span>
@@ -740,7 +740,7 @@ export function AgentSkillsView({
             <button
               type="button"
               onClick={() => setShowImport(true)}
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04]"
+              className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border/60 bg-content-area px-3 text-[13px] font-medium text-foreground/80 shadow-sm transition-colors hover:bg-foreground/[0.04]"
             >
               <Plus size={14} />
               <span>导入</span>
