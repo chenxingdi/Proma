@@ -71,7 +71,8 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
       const { width, height } = host.getBoundingClientRect()
       if (width <= 0 || height <= 0) return false
 
-      map = L.map(host, { scrollWheelZoom: false })
+      // 鼠标悬停在地图卡片上时，允许滚轮缩放；不悬停时滚轮仍由外层面板正常滚动。
+      map = L.map(host, { scrollWheelZoom: true })
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION, subdomains: TILE_SUBDOMAINS }).addTo(map)
       // 先把坐标统一转换到底图坐标系，再画线和点、计算视野
       const placed = payload.markers.map((m) => ({ m, p: toTileCrs(m, payload.crs, TILE_CRS) }))
