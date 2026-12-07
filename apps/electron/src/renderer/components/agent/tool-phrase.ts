@@ -6,6 +6,7 @@
  */
 
 import { computeDiffStats } from './tool-utils'
+import { isMapToolName } from './tool-result-renderers/map-result-parse'
 
 const INTERNAL_TOOL_INPUT_PREFIX = '_'
 
@@ -446,6 +447,11 @@ export function getToolPhrase(toolName: string, input: Record<string, unknown>):
     }
 
     default: {
+      // 地图工具：显示地图时附带地图标题，便于用户识别
+      if (isMapToolName(toolName)) {
+        const title = input.title
+        return phrase(typeof title === 'string' && title.trim() ? `显示地图 ${title.trim()}` : '显示地图')
+      }
       // MCP 工具：mcp__serverName__toolName
       const mcpParts = toolName.split('__')
       if (mcpParts[0] === 'mcp' && mcpParts.length >= 3 && mcpParts[1]) {

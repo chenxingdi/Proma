@@ -1,0 +1,119 @@
+/** 地图工具结果解析 */
+
+export interface MapMarker {
+  name: string
+  lat: number
+  lng: number
+  note?: string
+  /** 该点的坐标系；缺省时使用 MapPayload.crs */
+  crs?: MapCrs
+}
+
+/** 坐标系：高德为 gcj02，GPS / OSM 为 wgs84 */
+export type MapCrs = 'gcj02' | 'wgs84'
+
+export interface MapPayload {
+  title?: string
+  crs: MapCrs
+  markers: MapMarker[]
+}
+
+const MAX_MARKERS = 50
+
+/** 判断是否为地图工具：mcp__<server>__show_map */
+export function isMapToolName(toolName: string): boolean {
+  return toolName.startsWith('mcp__') && toolName.endsWith('__show_map')
+}
+
+function tryParseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 解析工具结果，失败返回 null（调用方回退到默认渲染器） */
+export function parseMapResult(raw: string): MapPayload | null {
+  let value = tryParseJson(raw)
+
+  // MCP 结果可能是 [{ type: 'text', text: '...' }]，先取出文本再解析一次
+  if (Array.isArray(value)) {
+    const text = value
+      .map((item) => (isRecord(item) && typeof item.text === 'string' ? item.text : ''))
+      .join('')
+    value = tryParseJson(text)
+  }
+
+  if (!isRecord(value) || value.type !== 'proma-map' || !Array.isArray(value.markers)) return null
+
+  const markers: MapMarker[] = []
+  for (const item of value.markers.slice(0, MAX_MARKERS)) {
+    if (!isRecord(item)) continue
+    const { name, lat, lng, note } = item
+    const markerCrs = item.crs === 'wgs84' || item.crs === 'gcj02' ? item.crs : undefined
+    if (typeof name !== 'string' || typeof lat !== 'number' || typeof lng !== 'number') continue
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue
+    markers.push({
+      name, lat, lng,
+      ...(typeof note === 'string' ? { note } : {}),
+      ...(markerCrs ? { crs: markerCrs } : {}),
+    })
+  }
+  if (markers.length === 0) return null
+
+  const crs: MapCrs = value.crs === 'wgs84' ? 'wgs84' : 'gcj02'
+  return { ...(typeof value.title === 'string' ? { title: value.title } : {}), crs, markers }
+}
+
+// ===== GCJ-02 → WGS-84（经典近似算法，国内误差约 1~2 米；境外坐标原样返回） =====
+
+const SEMI_MAJOR = 6378245.0
+const ECCENTRICITY_SQ = 0.00669342162296594323
+
+function outOfChina(lat: number, lng: number): boolean {
+  return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271
+}
+
+function transformLat(x: number, y: number): number {
+  let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x))
+  ret += ((20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0) / 3.0
+  ret += ((20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin((y / 3.0) * Math.PI)) * 2.0) / 3.0
+  ret += ((160.0 * Math.sin((y / 12.0) * Math.PI) + 320 * Math.sin((y * Math.PI) / 30.0)) * 2.0) / 3.0
+  return ret
+}
+
+function transformLng(x: number, y: number): number {
+  let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x))
+  ret += ((20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0) / 3.0
+  ret += ((20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin((x / 3.0) * Math.PI)) * 2.0) / 3.0
+  ret += ((150.0 * Math.sin((x / 12.0) * Math.PI) + 300.0 * Math.sin((x / 30.0) * Math.PI)) * 2.0) / 3.0
+  return ret
+}
+
+export function gcj02ToWgs84(lat: number, lng: number): { lat: number; lng: number } {
+  if (outOfChina(lat, lng)) return { lat, lng }
+  let dLat = transformLat(lng - 105.0, lat - 35.0)
+  let dLng = transformLng(lng - 105.0, lat - 35.0)
+  const radLat = (lat / 180.0) * Math.PI
+  let magic = Math.sin(radLat)
+  magic = 1 - ECCENTRICITY_SQ * magic * magic
+  const sqrtMagic = Math.sqrt(magic)
+  dLat = (dLat * 180.0) / (((SEMI_MAJOR * (1 - ECCENTRICITY_SQ)) / (magic * sqrtMagic)) * Math.PI)
+  dLng = (dLng * 180.0) / ((SEMI_MAJOR / sqrtMagic) * Math.cos(radLat) * Math.PI)
+  return { lat: lat - dLat, lng: lng - dLng }
+}
+
+/** 把标记点坐标转换成底图所需的坐标系 */
+export function toTileCrs(marker: MapMarker, defaultCrs: MapCrs, tileCrs: MapCrs): { lat: number; lng: number } {
+  const from = marker.crs ?? defaultCrs
+  if (from === tileCrs) return { lat: marker.lat, lng: marker.lng }
+  if (from === 'gcj02' && tileCrs === 'wgs84') return gcj02ToWgs84(marker.lat, marker.lng)
+  // 目前不需要 wgs84 → gcj02（使用高德瓦片时坐标本来就是 gcj02），保持原样
+  return { lat: marker.lat, lng: marker.lng }
+}

@@ -17,6 +17,8 @@ import { WebFetchResultRenderer } from './web-fetch-result'
 import { TaskGetResultRenderer } from './task-get-result'
 import { TaskListResultRenderer } from './task-list-result'
 import { DefaultResultRenderer } from './default-result'
+import { MapResultRenderer } from './map-result'
+import { isMapToolName } from './map-result-parse'
 import type { WebImageResult } from '@proma/shared'
 
 export interface ToolResultRendererProps {
@@ -29,6 +31,8 @@ export interface ToolResultRendererProps {
 }
 
 export function ToolResultRenderer({ toolName, input, result, isError, basePath, images }: ToolResultRendererProps): React.ReactElement {
+  if (isMapToolName(toolName)) return <MapResultRenderer result={result} isError={isError} />
+
   switch (toolName) {
     case 'Bash':
       return <BashResultRenderer result={result} isError={isError} input={input} />
