@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  buildMapWebUrl,
   gcj02ToWgs84,
   isMapToolName,
   parseMapResult,
@@ -131,7 +132,6 @@ describe('坐标转换', () => {
   })
 })
 
-
 describe('路线折线', () => {
   test('parsePolyline 解析高德明文折线（经度,纬度;...）', () => {
     const points = parsePolyline('119.647084,29.079356;119.647008,29.079292;119.64681,29.079195')
@@ -177,5 +177,49 @@ describe('路线折线', () => {
     expect(payload).not.toBeNull()
     expect(payload?.route).toBeUndefined()
     expect(payload?.markers).toHaveLength(1)
+  })
+})
+
+describe('buildMapWebUrl', () => {
+  test('无路线时生成高德标记 URL，坐标按经度在前', () => {
+    const url = new URL(buildMapWebUrl({
+      crs: 'gcj02',
+      markers: [
+        { name: '金华市（起点）', lat: 29.079195, lng: 119.647265 },
+        { name: '周口', lat: 33.65, lng: 114.65 },
+      ],
+    }))
+    expect(url.origin + url.pathname).toBe('https://uri.amap.com/marker')
+    expect(url.searchParams.get('markers')).toBe('119.647265,29.079195,金华市（起点）|114.65,33.65,周口')
+    expect(url.searchParams.get('callnative')).toBe('0')
+  })
+
+  test('有路线时生成导航 URL，取折线首尾点并映射出行方式', () => {
+    const url = new URL(buildMapWebUrl({
+      crs: 'gcj02',
+      markers: [{ name: '金华', lat: 29.079195, lng: 119.647265 }],
+      route: {
+        polyline: '119.647265,29.079195;118.8,28.9;114.65,33.65',
+        mode: 'driving',
+      },
+    }))
+    expect(url.origin + url.pathname).toBe('https://uri.amap.com/navigation')
+    expect(url.searchParams.get('from')).toBe('119.647265,29.079195')
+    expect(url.searchParams.get('to')).toBe('114.65,33.65')
+    expect(url.searchParams.get('mode')).toBe('car')
+  })
+
+  test('名称含分隔符时编码后不破坏 markers 结构', () => {
+    const url = new URL(buildMapWebUrl({
+      crs: 'gcj02',
+      markers: [{ name: 'A,B|C', lat: 30, lng: 120 }],
+    }))
+    expect(url.search).toContain('markers=120,30,A%2CB%7CC&')
+  })
+
+  test('最多输出 10 个标记', () => {
+    const markers = Array.from({ length: 12 }, (_, i) => ({ name: `点${i}`, lat: 30, lng: 120 }))
+    const url = new URL(buildMapWebUrl({ crs: 'gcj02', markers }))
+    expect(url.searchParams.get('markers')?.split('|')).toHaveLength(10)
   })
 })

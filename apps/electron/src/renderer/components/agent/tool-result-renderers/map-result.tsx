@@ -6,9 +6,10 @@
 
 import * as React from 'react'
 import * as L from 'leaflet'
+import { ExternalLink } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import { DefaultResultRenderer } from './default-result'
-import { parseMapResult, parsePolyline, toTileCrs, type MapCrs, type MapMarker, type MapPayload } from './map-result-parse'
+import { buildMapWebUrl, parseMapResult, parsePolyline, toTileCrs, type MapCrs, type MapMarker, type MapPayload } from './map-result-parse'
 
 // 瓦片源：高德公开瓦片（无需 Key）。正式发布前请自行核对其使用条款。
 const TILE_URL = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}'
@@ -43,6 +44,7 @@ export function MapResultRenderer({ result, isError }: MapResultRendererProps): 
 function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
   const hostRef = React.useRef<HTMLDivElement>(null)
   const [visible, setVisible] = React.useState(false)
+  const mapWebUrl = React.useMemo(() => buildMapWebUrl(payload), [payload])
 
   React.useEffect(() => {
     const el = hostRef.current
@@ -93,9 +95,12 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
         ? routeLatLngs.map((x) => L.latLng(x as [number, number]))
         : placed.map(({ p }) => L.latLng(p.lat, p.lng))
       const first = points[0]
-      if (points.length === 1 && first) map.setView(first, 14)
-      else map.fitBounds(L.latLngBounds(points), { padding: [24, 24] })
-      map.invalidateSize()
+      if (points.length === 1 && first) {
+        map.setView(first, 14)
+      } else {
+        map.fitBounds(L.latLngBounds(points), { padding: [24, 24], animate: false })
+      }
+      map.invalidateSize({ animate: false, pan: false })
       return true
     }
 
@@ -106,10 +111,9 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
         if (initialize()) return
         const activeMap = map
         if (!activeMap) return
-        activeMap.invalidateSize({ animate: false })
-        // 容器从 0 宽恢复后，重新 fitBounds 让路线重新居中。
-        const bounds = activeMap.getBounds()
-        if (bounds.isValid()) activeMap.fitBounds(bounds, { padding: [24, 24], animate: false })
+        // 宽度变化只需要让 Leaflet 重算瓦片布局。用当前视野重新 fitBounds 会
+        // 在每次 resize 时因 padding 向下取整而掉一级缩放，最终把地图缩到空白。
+        activeMap.invalidateSize({ animate: false, pan: false })
       })
     }
 
@@ -133,7 +137,18 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
 
   return (
     <div className="space-y-2">
-      {payload.title && <div className="text-[13px] font-medium text-foreground/80">{payload.title}</div>}
+      <div className="flex items-start justify-between gap-2">
+        {payload.title && <div className="text-[13px] font-medium text-foreground/80">{payload.title}</div>}
+        <button
+          type="button"
+          onClick={() => { void window.electronAPI.openExternal(mapWebUrl) }}
+          title="在浏览器打开地图"
+          className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground/70 hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <ExternalLink className="size-3" />
+          在浏览器打开
+        </button>
+      </div>
       <div ref={hostRef} className="h-64 w-full overflow-hidden rounded-md bg-muted/20" />
       {payload.route && (payload.route.distance !== undefined || payload.route.duration !== undefined) && (
         <div className="text-[12px] text-muted-foreground">

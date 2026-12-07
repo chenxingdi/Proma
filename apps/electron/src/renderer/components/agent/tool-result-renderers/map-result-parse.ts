@@ -21,6 +21,8 @@ export interface MapRoute {
   distance?: number
   /** 预计时长（秒） */
   duration?: number
+  /** 出行方式：driving / walking / bicycling */
+  mode?: 'driving' | 'walking' | 'bicycling'
 }
 
 export interface MapPayload {
@@ -107,6 +109,9 @@ export function parseMapResult(raw: string): MapPayload | null {
         ...(routeCrs ? { crs: routeCrs } : {}),
         ...(typeof value.route.distance === 'number' && Number.isFinite(value.route.distance) ? { distance: value.route.distance } : {}),
         ...(typeof value.route.duration === 'number' && Number.isFinite(value.route.duration) ? { duration: value.route.duration } : {}),
+        ...(value.route.mode === 'driving' || value.route.mode === 'walking' || value.route.mode === 'bicycling'
+          ? { mode: value.route.mode as MapRoute['mode'] }
+          : {}),
       }
     }
   }
@@ -163,4 +168,32 @@ export function toTileCrs(marker: MapMarker, defaultCrs: MapCrs, tileCrs: MapCrs
   if (from === 'gcj02' && tileCrs === 'wgs84') return gcj02ToWgs84(marker.lat, marker.lng)
   // 目前不需要 wgs84 → gcj02（使用高德瓦片时坐标本来就是 gcj02），保持原样
   return { lat: marker.lat, lng: marker.lng }
+}
+
+/** 高德 URI API 的出行方式映射 */
+const WEB_MAP_MODES: Record<NonNullable<MapRoute['mode']>, string> = {
+  driving: 'car',
+  walking: 'walk',
+  bicycling: 'ride',
+}
+
+/** 把地图数据转换成高德网页地图 URL，用于系统浏览器打开。
+ *  markers 单项格式为「经度,纬度,名称」，名称和标记之间分别用逗号与竖线分隔。
+ *  名称里的逗号和竖线必须编码成 %2C/%7C，分隔符本身保持字面量，因此手工拼接 query。 */
+export function buildMapWebUrl(payload: MapPayload): string {
+  if (payload.route) {
+    const points = parsePolyline(payload.route.polyline)
+    if (points && points.length >= 2) {
+      const first = points.at(0)
+      const last = points.at(-1)
+      if (first && last) {
+        return `https://uri.amap.com/navigation?from=${first.lng},${first.lat}&to=${last.lng},${last.lat}&mode=${WEB_MAP_MODES[payload.route.mode ?? 'driving']}&src=proma&callnative=0`
+      }
+    }
+  }
+
+  const markers = payload.markers.slice(0, 10)
+    .map((m) => `${m.lng},${m.lat},${encodeURIComponent(m.name)}`)
+    .join('|')
+  return `https://uri.amap.com/marker?markers=${markers}&src=proma&callnative=0`
 }
