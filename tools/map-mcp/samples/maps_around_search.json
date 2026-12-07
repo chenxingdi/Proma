@@ -1,0 +1,34 @@
+{
+  "pois": [
+    {
+      "id": "B0LG4CDX2R",
+      "name": "冰窖咖啡",
+      "address": "景山前街4号故宫博物院",
+      "typecode": "050500"
+    },
+    {
+      "id": "B0FFFFXMMV",
+      "name": "云南汇.49coffee",
+      "address": "北池子大街49号(故宫东门北京妇产医院)",
+      "typecode": "050500|060000"
+    },
+    {
+      "id": "B000A7ZTIO",
+      "name": "诗意栖居咖啡馆(南池子店)",
+      "address": "南池子大街15号",
+      "typecode": "050500"
+    },
+    {
+      "id": "B0KKPRCCM1",
+      "name": "宫喜发财-咖啡文创(东华门店)",
+      "address": "东华门大街70号",
+      "typecode": "050500"
+    },
+    {
+      "id": "B0LK5ARUVH",
+      "name": "那伽树·长春堂共益咖啡商店(故宫店)",
+      "address": "骑河楼街与骑河楼南巷交叉口东40米",
+      "typecode": "050500"
+    }
+  ]
+}

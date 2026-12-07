@@ -1,0 +1,38 @@
+{
+  "suggestion": {
+    "keywords": [],
+    "ciytes": []
+  },
+  "pois": [
+    {
+      "id": "B000A60DA1",
+      "name": "天安门",
+      "address": "长安街北侧",
+      "typecode": "110202"
+    },
+    {
+      "id": "B000A83C1S",
+      "name": "天安门广场",
+      "address": "东长安街",
+      "typecode": "110210|110105"
+    },
+    {
+      "id": "BV10006499",
+      "name": "天安门东(地铁站)",
+      "address": "1号线/八通线",
+      "typecode": "150500"
+    },
+    {
+      "id": "B0FFFRLTUT",
+      "name": "天安门广场-国旗",
+      "address": "东华门街道景山前街4号天安门广场内(北侧)",
+      "typecode": "110200"
+    },
+    {
+      "id": "B0FFG8YDKK",
+      "name": "天安门-城楼",
+      "address": "东长安街天安门(天安门东地铁站A西北入口步行290米)",
+      "typecode": "110202"
+    }
+  ]
+}
