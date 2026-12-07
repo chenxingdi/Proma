@@ -6,7 +6,7 @@
  */
 
 import * as React from 'react'
-import { ArrowLeft, Loader2, CheckCircle2, XCircle, AlertCircle } from 'lucide-react'
+import { ArrowLeft, Loader2, CheckCircle2, XCircle, AlertCircle, ImagePlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -90,6 +90,8 @@ interface McpFormValues {
   timeoutStr: string
   url: string
   headersText: string
+  /** 卡片 Logo 的 data URL */
+  logo?: string
 }
 
 /** 根据当前表单值构建 McpServerEntry */
@@ -99,6 +101,7 @@ function buildEntryFromValues(values: McpFormValues, includeTestResult = false):
     enabled: values.enabled,
     ...(values.isBuiltin && { isBuiltin: true }),
     ...(values.oauth && { oauth: values.oauth }),
+    ...(values.logo && { logo: values.logo }),
     ...(includeTestResult && values.testResult && {
       lastTestResult: {
         ...values.testResult,
@@ -161,6 +164,31 @@ export function McpServerForm({ server, workspaceSlug, onSaved, onChanged, onCan
   const [url, setUrl] = React.useState(server?.entry.url ?? '')
   const [headersText, setHeadersText] = React.useState(serializeKeyValueText(server?.entry.headers, ':'))
 
+  // 卡片 Logo（data URL）
+  const [logo, setLogo] = React.useState(server?.entry.logo ?? '')
+  const logoInputRef = React.useRef<HTMLInputElement>(null)
+  const handleLogoPick = React.useCallback((event: React.ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error('请选择图片文件')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result as string
+      markUserEdited()
+      setLogo(dataUrl)
+    }
+    reader.onerror = () => toast.error('读取图片失败')
+    reader.readAsDataURL(file)
+  }, [markUserEdited])
+  const handleLogoRemove = React.useCallback((): void => {
+    markUserEdited()
+    setLogo('')
+  }, [markUserEdited])
+
   // UI 状态
   const [saving, setSaving] = React.useState(false)
   const [testing, setTesting] = React.useState(false)
@@ -176,13 +204,13 @@ export function McpServerForm({ server, workspaceSlug, onSaved, onChanged, onCan
 
   // 保留最新表单值，供 unmount 时 flush 待保存变更
   const latestValuesRef = React.useRef({
-    name, transportType, command, url, argsText, envText, headersText, timeoutStr, enabled, testResult, isBuiltin, oauth,
+    name, transportType, command, url, argsText, envText, headersText, timeoutStr, enabled, testResult, isBuiltin, oauth, logo,
   })
   React.useEffect(() => {
     latestValuesRef.current = {
-      name, transportType, command, url, argsText, envText, headersText, timeoutStr, enabled, testResult, isBuiltin, oauth,
+      name, transportType, command, url, argsText, envText, headersText, timeoutStr, enabled, testResult, isBuiltin, oauth, logo,
     }
-  }, [name, transportType, command, url, argsText, envText, headersText, timeoutStr, enabled, testResult, isBuiltin, oauth])
+  }, [name, transportType, command, url, argsText, envText, headersText, timeoutStr, enabled, testResult, isBuiltin, oauth, logo])
 
   // 监听配置改变，清空测试结果（避免展示过期的测试结果）
   React.useEffect(() => {
@@ -218,6 +246,7 @@ export function McpServerForm({ server, workspaceSlug, onSaved, onChanged, onCan
         timeoutStr,
         url,
         headersText,
+        logo,
       },
       includeTestResult,
     )
@@ -292,6 +321,7 @@ export function McpServerForm({ server, workspaceSlug, onSaved, onChanged, onCan
     headersText,
     timeoutStr,
     enabled,
+    logo,
   ])
 
   // Strict Mode 会执行一次 setup → cleanup → setup；每次 setup 都恢复 mounted 状态。
@@ -472,6 +502,44 @@ export function McpServerForm({ server, workspaceSlug, onSaved, onChanged, onCan
             placeholder="选择传输类型"
             disabled={isBuiltin}
           />
+
+          {/* 卡片 Logo 上传 */}
+          <div className="px-4 py-3 space-y-2">
+            <div>
+              <div className="text-sm font-medium text-foreground">卡片 Logo</div>
+              <div className="text-xs text-muted-foreground mt-0.5">选择一张图片作为该 MCP 卡片的图标，仅保存在本地配置中。</div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 text-primary">
+                {logo
+                  ? <img src={logo} alt="MCP Logo 预览" className="size-full object-contain" />
+                  : <ImagePlus size={20} />}
+              </div>
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
+                className="hidden"
+                onChange={handleLogoPick}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isBuiltin}
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  选择图片
+                </Button>
+                {logo && (
+                  <Button type="button" variant="ghost" size="sm" onClick={handleLogoRemove}>
+                    移除
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
 
           {/* stdio 专用字段 */}
           {transportType === 'stdio' && (

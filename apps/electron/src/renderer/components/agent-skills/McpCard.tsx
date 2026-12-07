@@ -63,8 +63,10 @@ export function McpCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Plug size={18} />
+        <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 text-primary">
+          {entry.logo
+            ? <img src={entry.logo} alt="" className="size-full object-contain" />
+            : <Plug size={18} />}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

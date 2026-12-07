@@ -956,6 +956,8 @@ export function getMcpEntryFingerprint(entry: import('@proma/shared').McpServerE
     timeout: entry.timeout ?? null,
     enabled: entry.enabled,
     isBuiltin: entry.isBuiltin ?? false,
+    // Logo 参与摘要，避免仅修改 Logo 时被旧的待验证状态覆盖。
+    logo: entry.logo ?? null,
   }
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
 }
