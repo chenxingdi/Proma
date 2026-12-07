@@ -17,3 +17,11 @@
 | `maps_around_search` | 否 | 同上 |
 | `maps_regeocode` | 否 | 只返回省/市/区文本 |
 | `maps_ip_location` | 否 | 境外 IP 返回空数组 |
+
+## 路线折线（2026-12-07 补充）
+
+高德 MCP 的路径规划工具（驾车/步行/骑行/公交）**不返回道路折线**，只有文字指令和距离。
+但高德 Web 服务 `restapi.amap.com/v3/direction/driving?extensions=all` 在每个 `step.polyline`
+返回明文折线（`"经度,纬度;经度,纬度;..."`，无需压缩解码）。金华→周口驾车共 105 个 step、
+约 6953 个点。`map` 服务据此在服务端取折线并返回给渲染器画线；该能力需要环境变量
+`AMAP_MAPS_API_KEY`（从 MCP 卡片安全配置，不写入本仓库任何文件）。

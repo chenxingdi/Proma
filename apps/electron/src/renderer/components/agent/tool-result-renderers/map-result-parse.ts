@@ -12,10 +12,22 @@ export interface MapMarker {
 /** 坐标系：高德为 gcj02，GPS / OSM 为 wgs84 */
 export type MapCrs = 'gcj02' | 'wgs84'
 
+export interface MapRoute {
+  /** 高德返回的分号分隔折线："经度,纬度;经度,纬度;..." */
+  polyline: string
+  /** 折线坐标系；缺省时使用 MapPayload.crs */
+  crs?: MapCrs
+  /** 路线距离（米） */
+  distance?: number
+  /** 预计时长（秒） */
+  duration?: number
+}
+
 export interface MapPayload {
   title?: string
   crs: MapCrs
   markers: MapMarker[]
+  route?: MapRoute
 }
 
 const MAX_MARKERS = 50
@@ -35,6 +47,22 @@ function tryParseJson(text: string): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 把高德明文折线 "经度,纬度;..." 解析成 [纬度, 经度] 数组；格式非法返回 null */
+export function parsePolyline(text: string): Array<{ lat: number; lng: number }> | null {
+  const chunks = text.split(';')
+  const points: Array<{ lat: number; lng: number }> = []
+  for (const chunk of chunks) {
+    const parts = chunk.split(',')
+    if (parts.length !== 2) return null
+    const lng = Number(parts[0])
+    const lat = Number(parts[1])
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null
+    points.push({ lat, lng })
+  }
+  return points.length >= 2 ? points : null
 }
 
 /** 解析工具结果，失败返回 null（调用方回退到默认渲染器） */
@@ -68,7 +96,26 @@ export function parseMapResult(raw: string): MapPayload | null {
   if (markers.length === 0) return null
 
   const crs: MapCrs = value.crs === 'wgs84' ? 'wgs84' : 'gcj02'
-  return { ...(typeof value.title === 'string' ? { title: value.title } : {}), crs, markers }
+
+  // 路线折线：只有格式合法时才保留，非法则退化为纯标记点地图
+  let route: MapRoute | undefined
+  if (isRecord(value.route) && typeof value.route.polyline === 'string') {
+    if (parsePolyline(value.route.polyline)) {
+      const routeCrs = value.route.crs === 'wgs84' || value.route.crs === 'gcj02' ? value.route.crs : undefined
+      route = {
+        polyline: value.route.polyline,
+        ...(routeCrs ? { crs: routeCrs } : {}),
+        ...(typeof value.route.distance === 'number' && Number.isFinite(value.route.distance) ? { distance: value.route.distance } : {}),
+        ...(typeof value.route.duration === 'number' && Number.isFinite(value.route.duration) ? { duration: value.route.duration } : {}),
+      }
+    }
+  }
+
+  return {
+    ...(typeof value.title === 'string' ? { title: value.title } : {}),
+    crs, markers,
+    ...(route ? { route } : {}),
+  }
 }
 
 // ===== GCJ-02 → WGS-84（经典近似算法，国内误差约 1~2 米；境外坐标原样返回） =====

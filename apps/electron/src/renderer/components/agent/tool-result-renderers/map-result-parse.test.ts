@@ -3,6 +3,7 @@ import {
   gcj02ToWgs84,
   isMapToolName,
   parseMapResult,
+  parsePolyline,
   toTileCrs,
   type MapMarker,
 } from './map-result-parse'
@@ -127,5 +128,54 @@ describe('坐标转换', () => {
     expect(convertedGcj.lat).not.toBe(gcjMarker.lat)
     expect(convertedGcj.lng).not.toBe(gcjMarker.lng)
     expect(convertedWgs).toEqual({ lat: 35.6586, lng: 139.7454 })
+  })
+})
+
+
+describe('路线折线', () => {
+  test('parsePolyline 解析高德明文折线（经度,纬度;...）', () => {
+    const points = parsePolyline('119.647084,29.079356;119.647008,29.079292;119.64681,29.079195')
+    expect(points).not.toBeNull()
+    expect(points).toHaveLength(3)
+    expect(points?.[0]).toEqual({ lat: 29.079356, lng: 119.647084 })
+    expect(points?.[2]).toEqual({ lat: 29.079195, lng: 119.64681 })
+  })
+
+  test('parsePolyline 拒绝点数不足和非法格式', () => {
+    expect(parsePolyline('119.647084,29.079356')).toBeNull()
+    expect(parsePolyline('abc')).toBeNull()
+    expect(parsePolyline('119,29;foo')).toBeNull()
+    expect(parsePolyline('119,91;119,29')).toBeNull()
+  })
+
+  test('parseMapResult 保留合法路线及元信息', () => {
+    const raw = JSON.stringify({
+      type: 'proma-map',
+      crs: 'gcj02',
+      markers: [{ name: '金华', lat: 29.079195, lng: 119.647265 }],
+      route: {
+        polyline: '119.647084,29.079356;119.64681,29.079195',
+        crs: 'gcj02',
+        distance: 846388,
+        duration: 34147,
+      },
+    })
+    const payload = parseMapResult(raw)
+    expect(payload?.route).toBeDefined()
+    expect(payload?.route?.distance).toBe(846388)
+    expect(payload?.route?.duration).toBe(34147)
+    expect(parsePolyline(payload?.route?.polyline ?? '')).toHaveLength(2)
+  })
+
+  test('路线折线非法时退化为纯标记点地图', () => {
+    const raw = JSON.stringify({
+      type: 'proma-map',
+      markers: [{ name: '金华', lat: 29.079195, lng: 119.647265 }],
+      route: { polyline: 'bad-data' },
+    })
+    const payload = parseMapResult(raw)
+    expect(payload).not.toBeNull()
+    expect(payload?.route).toBeUndefined()
+    expect(payload?.markers).toHaveLength(1)
   })
 })
