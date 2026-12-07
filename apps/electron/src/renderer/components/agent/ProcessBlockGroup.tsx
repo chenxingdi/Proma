@@ -2,6 +2,7 @@ import * as React from 'react'
 import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getToolDisplayName, getToolIcon } from './tool-utils'
+import { isMapToolName } from './tool-result-renderers/map-result-parse'
 import type {
   SDKContentBlock,
   SDKToolUseBlock,
@@ -95,10 +96,28 @@ export function buildAssistantTurnRenderItems(
 }
 
 function buildProcessGroupItems(blocks: SDKContentBlock[]): AssistantTurnRenderItem[] {
-  return [{
-    type: 'process-group',
-    items: blocks.map((block, index) => ({ block, index })),
-  }]
+  const items: AssistantTurnRenderItem[] = []
+  let pending: IndexedContentBlock[] = []
+
+  const flush = (): void => {
+    if (pending.length === 0) return
+    items.push({ type: 'process-group', items: pending })
+    pending = []
+  }
+
+  for (let index = 0; index < blocks.length; index++) {
+    const block = blocks[index]
+    if (!block) continue
+    // 地图卡片从折叠的过程组中浮出，直接显示在对话里
+    if (block.type === 'tool_use' && isMapToolName((block as SDKToolUseBlock).name)) {
+      flush()
+      items.push({ type: 'block', item: { block, index } })
+    } else {
+      pending.push({ block, index })
+    }
+  }
+  flush()
+  return items
 }
 
 /**
