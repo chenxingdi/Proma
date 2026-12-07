@@ -20,7 +20,6 @@ import {
   getAgentWorkspacesDir,
   getAgentWorkspacePath,
   getWorkspaceMcpPath,
-  getGlobalMcpPath,
   getWorkspaceSkillsDir,
   getWorkspaceFilesDir,
   getInactiveSkillsDir,
@@ -719,59 +718,6 @@ export function saveWorkspaceMcpConfig(workspaceSlug: string, config: WorkspaceM
   }
 }
 
-/** 读取全局 MCP 配置；文件不存在或损坏时返回空配置。 */
-export function getGlobalMcpConfig(): WorkspaceMcpConfig {
-  const globalPath = getGlobalMcpPath()
-  if (!existsSync(globalPath)) return { servers: {} }
-  try {
-    const parsed = readJsonFileSafe<Partial<WorkspaceMcpConfig>>(globalPath)
-    if (!parsed) return { servers: {} }
-    return normalizeWorkspaceMcpConfig(parsed)
-  } catch (error) {
-    console.error('[全局 MCP] 读取配置失败:', error)
-    return { servers: {} }
-  }
-}
-
-/** 写入全局 MCP 配置（原子写）。 */
-export function saveGlobalMcpConfig(config: WorkspaceMcpConfig): void {
-  try {
-    writeJsonFileAtomic(getGlobalMcpPath(), normalizeWorkspaceMcpConfig(config))
-    console.log('[全局 MCP] 已保存配置')
-  } catch (error) {
-    console.error('[全局 MCP] 保存配置失败:', error)
-    throw new Error('保存全局 MCP 配置失败')
-  }
-}
-
-/**
- * 纯函数：合并全局 MCP 与工作区 MCP，得到"实际生效"的配置。
- *
- * - 全局项打上 isGlobal 标记，便于 UI 识别并设为只读；
- * - 同名时工作区配置优先，允许工作区局部覆盖全局；
- * - 仅去掉全局项可能残留的 lastTestResult，避免把某个工作区的验证状态带到其他工作区。
- */
-export function mergeMcpConfigs(
-  globalConfig: WorkspaceMcpConfig,
-  workspaceConfig: WorkspaceMcpConfig,
-): WorkspaceMcpConfig {
-  const servers: WorkspaceMcpConfig['servers'] = {}
-
-  for (const [name, entry] of Object.entries(globalConfig.servers)) {
-    const { lastTestResult: _ignored, ...rest } = entry
-    servers[name] = { ...rest, isGlobal: true }
-  }
-  for (const [name, entry] of Object.entries(workspaceConfig.servers)) {
-    servers[name] = entry
-  }
-  return { servers }
-}
-
-/** 合并全局 MCP 与工作区 MCP，得到当前工作区实际生效的配置。 */
-export function getEffectiveMcpConfig(workspaceSlug: string): WorkspaceMcpConfig {
-  return mergeMcpConfigs(getGlobalMcpConfig(), getWorkspaceMcpConfig(workspaceSlug))
-}
-
 // ===== Skill 目录扫描 =====
 
 /** 扫描工作区活跃 Skills，仅返回 skills/ 下的 Skill */
@@ -839,7 +785,7 @@ function parseSkillFrontmatter(content: string, slug: string, enabled: boolean):
 // ===== 工作区能力摘要 =====
 
 export function getWorkspaceCapabilities(workspaceSlug: string): WorkspaceCapabilities {
-  const mcpConfig = getEffectiveMcpConfig(workspaceSlug)
+  const mcpConfig = getWorkspaceMcpConfig(workspaceSlug)
   // 能力摘要供 UI 状态展示和变更提示使用；保留 inactive Skill 才能将
   // skills/ ↔ skills-inactive/ 的移动识别为启用/关闭，而非移除/新增。
   // Agent 运行时仍只从 skills/ 读取实际启用的 Skill。

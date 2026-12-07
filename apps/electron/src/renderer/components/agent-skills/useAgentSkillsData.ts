@@ -256,8 +256,6 @@ export function useAgentSkillsData(workspaceId?: string): AgentSkillsData {
 
   const mcpToggleRequestRef = React.useRef(new Map<string, number>())
   const toggleMcp = React.useCallback(async (name: string, enabled: boolean): Promise<{ success: boolean; message: string }> => {
-    const globalEntry = mcpConfig.servers[name]
-    if (globalEntry?.isGlobal) return { success: false, message: '全局 MCP 不能在此切换，请编辑 global-mcp.json' }
     const requestId = (mcpToggleRequestRef.current.get(name) ?? 0) + 1
     mcpToggleRequestRef.current.set(name, requestId)
     mcpToggleIntentsRef.current.set(name, enabled)
@@ -327,7 +325,7 @@ export function useAgentSkillsData(workspaceId?: string): AgentSkillsData {
 
   const deleteMcp = React.useCallback(async (name: string) => {
     const entry = mcpConfig.servers[name]
-    if (entry?.isBuiltin || entry?.isGlobal) return
+    if (entry?.isBuiltin) return
     try {
       // Delete against the main-process snapshot so unrelated enabled MCPs are
       // neither overwritten by this renderer snapshot nor re-validated.

@@ -328,7 +328,6 @@ import {
   reorderAgentWorkspaces,
   ensureDefaultWorkspace,
   getWorkspaceMcpConfig,
-  getEffectiveMcpConfig,
   saveWorkspaceMcpConfig,
   getDisabledCliIntegrationIds,
   setCliIntegrationEnabled,
@@ -3074,7 +3073,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(
     AGENT_IPC_CHANNELS.GET_MCP_CONFIG,
     async (_, workspaceSlug: string): Promise<WorkspaceMcpConfig> => {
-      return getEffectiveMcpConfig(workspaceSlug)
+      return getWorkspaceMcpConfig(workspaceSlug)
     }
   )
 
@@ -3094,8 +3093,6 @@ export function registerIpcHandlers(): void {
       const configServerNames = new Set(Object.keys(config.servers))
       clearMissingWorkspaceMcpPendingValidations(workspaceSlug, configServerNames)
       for (const [name, entry] of Object.entries(config.servers)) {
-        // 全局 MCP 来自独立的 global-mcp.json，不写回工作区 mcp.json。
-        if (entry.isGlobal) continue
         const entryWithoutTestResult = { ...entry }
         delete entryWithoutTestResult.lastTestResult
         const candidate = { ...entryWithoutTestResult, enabled: true }

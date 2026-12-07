@@ -42,7 +42,6 @@ export function McpCard({
   readOnly = false,
 }: McpCardProps): React.ReactElement {
   const isBuiltin = entry.isBuiltin === true
-  const isGlobal = entry.isGlobal === true
   const target = targetLabel ?? (entry.type === 'stdio' ? entry.command : entry.url)
   const test = entry.lastTestResult
 
@@ -74,9 +73,9 @@ export function McpCard({
             <span className="truncate text-[15px] font-semibold text-foreground [text-wrap:balance]">{name}</span>
             <span className={cn(
               'shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium',
-              isGlobal ? 'bg-emerald-500/15 text-emerald-600' : isBuiltin ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground',
+              isBuiltin ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground',
             )}>
-              {isGlobal ? '全局' : isBuiltin ? '内置' : (TRANSPORT_LABELS[entry.type] ?? entry.type ?? '未知')}
+              {isBuiltin ? '内置' : (TRANSPORT_LABELS[entry.type] ?? entry.type ?? '未知')}
             </span>
           </div>
           <div className="mt-1 line-clamp-2 min-h-[32px] text-[12px] leading-4 text-muted-foreground">{description || target || '未配置地址'}</div>
@@ -86,7 +85,6 @@ export function McpCard({
             checked={entry.enabled}
             onCheckedChange={onToggle}
             onClick={(e) => e.stopPropagation()}
-            disabled={isGlobal}
             className="shrink-0"
           />
         )}
@@ -135,7 +133,7 @@ export function McpCard({
             内置托管
           </span>
         )}
-        {!isBuiltin && !isGlobal && !readOnly && onAuthorize && (
+        {!isBuiltin && !readOnly && onAuthorize && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onAuthorize() }}
@@ -145,7 +143,7 @@ export function McpCard({
             {entry.oauth?.clientId || entry.oauth?.registrationEndpoint ? 'OAuth 授权' : '补全 OAuth'}
           </button>
         )}
-        {!isBuiltin && !isGlobal && !readOnly && onRequestDelete && (
+        {!isBuiltin && !readOnly && onRequestDelete && (
           <Tooltip>
             <TooltipTrigger asChild>
               <button

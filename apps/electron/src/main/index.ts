@@ -90,7 +90,6 @@ import { configureUpdater, initAutoUpdater, cleanupUpdater } from './lib/updater
 import { checkAndUpdateCuaDriver } from './lib/cua-driver/cua-driver-cli'
 import { startWorkspaceWatcher, stopWorkspaceWatcher } from './lib/workspace-watcher'
 import { startChatToolsWatcher, stopChatToolsWatcher } from './lib/chat-tools-watcher'
-import { startGlobalMcpWatcher, stopGlobalMcpWatcher } from './lib/global-mcp-watcher'
 import { getIsQuitting, setQuitting } from './lib/app-lifecycle'
 import { getMainWindow as getStoredMainWindow, setMainWindow as setStoredMainWindow } from './lib/main-window-store'
 import {
@@ -812,7 +811,6 @@ async function bootstrap(): Promise<void> {
 
   // 启动 Chat 工具配置文件监听（Agent 创建工具后自动通知渲染进程）
   safeRun('startChatToolsWatcher', startChatToolsWatcher)
-  safeRun('startGlobalMcpWatcher', startGlobalMcpWatcher)
 
   // 自动更新仅在生产环境启用，并由主进程统一检测 Agent 是否空闲。
   if (app.isPackaged && mainWindow) {
@@ -963,8 +961,6 @@ app.on('before-quit', () => {
   stopWorkspaceWatcher()
   // 停止 Chat 工具配置文件监听
   stopChatToolsWatcher()
-  // 停止全局 MCP 配置监听
-  stopGlobalMcpWatcher()
   // 停止所有 Bridge
   stopBridgeSelfHealing()
   stopAllBridges()
