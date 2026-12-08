@@ -323,7 +323,7 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
           </pre>
         ) : (
           <div className="mermaid-block-scroll mermaid-dot-grid overflow-auto min-h-[180px]">
-            <div className="flex w-max min-w-full items-center justify-start p-4 min-h-[180px]">
+            <div className="flex w-max min-w-full items-center justify-center p-4 min-h-[180px]">
               <div
                 className="mermaid-svg inline-block [&>svg]:block [&>svg]:h-auto"
                 style={{ zoom: scale }}
