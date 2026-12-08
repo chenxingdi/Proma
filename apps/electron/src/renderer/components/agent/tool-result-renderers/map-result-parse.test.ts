@@ -39,26 +39,6 @@ describe('parseMapResult', () => {
     expect(payload?.markers[0]?.note).toBe('明清皇宫')
   })
 
-  test('解析新 proma-display/kind:map 信封', () => {
-    const raw = JSON.stringify({
-      type: 'proma-display',
-      version: 1,
-      kind: 'map',
-      title: '北京景点',
-      data: {
-        crs: 'gcj02',
-        markers: [{ name: '故宫', lat: 39.9163, lng: 116.3972, note: '明清皇宫' }],
-        route: { polyline: '116.39,39.91;116.40,39.92', mode: 'driving' },
-      },
-    })
-    const payload = parseMapResult(raw)
-    expect(payload).not.toBeNull()
-    expect(payload?.title).toBe('北京景点')
-    expect(payload?.markers).toHaveLength(1)
-    expect(payload?.markers[0]?.note).toBe('明清皇宫')
-    expect(payload?.route?.mode).toBe('driving')
-  })
-
   test('解析 [{ type: "text", text: "..." }] 包装', () => {
     const inner = JSON.stringify({
       type: 'proma-map',

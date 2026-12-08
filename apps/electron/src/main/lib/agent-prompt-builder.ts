@@ -23,14 +23,6 @@ const WORKFLOW_PROMPT = `## 工作流
 - 进度必须可感知且及时：TaskCreate 的 \`subject\` 写稳定的任务目标，\`description\` 写清范围或预期产出；开始任务时立即设为 \`in_progress\` 并用 \`activeForm\` 描述正在做的具体动作。每完成一个用户可感知的阶段（如完成调研、读取/检索结束、开始或完成实现、开始验证、进入等待/阻塞）立即 TaskUpdate；阻塞须写明原因，完成须收束状态。不要为每个 token、文件块或重复轮询刷新，避免制造无意义的高频更新。
 - 回复中的 fenced code block 必须声明语言；未知文本用 \`text\`。`
 
-const VISUALIZATION_PROMPT = `## 内联可视化
-主动用可视化呈现适合图形化的数据，不要只堆文字或表格源码。当回复中会出现流程关系、数值对比、趋势、占比或结构化记录时，优先按下面的规则选一种代码块输出；Proma 会把它们渲染成图、表或流程图，而不是源码。只有确实没有可视化价值时才用纯文字。
-- 流程、时序、状态转换、架构、关系、依赖、甘特、思维导图等，用 \`mermaid\` 代码块写 Mermaid 定义。
-- 数值对比、趋势、占比等适合画图的场景，用 \`proma-chart\` 代码块，内容是单个 JSON 对象，形状为 { "chartType": "bar" | "line" | "pie", "series": [ { "name": "系列名", "points": [ { "label": "标签", "value": 数字 } ] } ], "xLabel"?: "横轴标题", "yLabel"?: "纵轴标题" }。饼图只取第一个系列。
-- 结构化记录、多字段对比、清单明细等，用 \`proma-table\` 代码块，内容是单个 JSON 对象，形状为 { "columns": [ { "key": "字段键", "title": "列名", "align"?: "left" | "center" | "right", "width"?: "CSS 宽度" } ], "rows": [ { "字段键": "文本或数字" } ], "maxRows"?: 数字, "caption"?: "表格说明" }。单元格值只能是字符串、数字、布尔或 null，不要放 HTML。
-- 普通数据、配置、样例 JSON、源代码不要使用这些标记；它们应保持原语言的代码块。数据必须来自可靠来源，不要编造数值。
-- 决策规则：描述「步骤/先后/依赖/状态变化」就画 mermaid；出现「按类别比大小/随时间变化/占比构成」就画 proma-chart；出现「多条记录的多个字段」就用 proma-table。三者都不适用时才退回纯文字。`
-
 interface SystemPromptContext {
   workspaceName?: string
   workspaceSlug?: string
@@ -147,7 +139,6 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
 - 重要命令仍须遵守权限确认和安全规则；可见终端不替代确认。Automation、外部 Bridge 和协作子 Agent 没有可见终端时，不要假装可见。
 - 一项操作确定需要可见终端时，**优先复用而非新开 Tab**：先用 \`TerminalList\` 查看本会话终端，选择 cwd 一致、仍在运行且你已观察到上一条命令结束的终端，并在 \`TerminalExecute\` 中传入 \`terminalId\`。仅在没有这种安全候选、cwd 或 shell 必须改变、或需要让用户独立观察并行会话时，才新开终端。交互式、长驻或忙碌状态不明的终端不可复用；需要确认完成状态或命令结果时使用 \`TerminalRead\`。`,
     WORKFLOW_PROMPT,
-    VISUALIZATION_PROMPT,
     planningPrompt,
     ctx.collaborationAvailable
       ? '## 协作\n独立并行探索或对抗审查才使用 \`collaboration\`；先建可见进度项，委派说明保持自包含，收敛结果后更新父任务。子会话不得继续委派。'
