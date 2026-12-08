@@ -112,9 +112,9 @@ function MapCard({ payload }: { payload: MapPayload }): React.ReactElement {
         if (initialize()) return
         const activeMap = map
         if (!activeMap) return
-        // 宽度变化只需要让 Leaflet 重算瓦片布局。用当前视野重新 fitBounds 会
-        // 在每次 resize 时因 padding 向下取整而掉一级缩放，最终把地图缩到空白。
-        activeMap.invalidateSize({ animate: false, pan: false })
+        // 宽度变化后让 Leaflet 按新旧容器中心差平移视野，保持地理中心仍在容器中央。
+        // 不用 fitBounds：每次 resize 都按 padding 重算视野会因向下取整而掉一级缩放，最终把地图缩到空白。
+        activeMap.invalidateSize({ animate: false })
       })
     }
 
