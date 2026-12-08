@@ -12,8 +12,8 @@
  *
  * 防竞态：generation 计数器，只有最新一代的渲染结果才会生效
  *
- * 缩放交互：仅头部按钮（缩小 / 重置 / 放大）。不响应滚轮和拖拽，
- * 让滚轮事件正常冒泡到页面滚动；放大后用容器原生 overflow scrollbar 浏览。
+ * 缩放与平移：头部按钮负责缩放（缩小 / 重置 / 放大）；在图上按住鼠标
+ * 拖动可平移浏览区域，光标显示 grab / grabbing。滚轮仍交给容器原生滚动。
  */
 
 import * as React from 'react'
@@ -222,6 +222,16 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
   const [renderedSvg, setRenderedSvg] = React.useState<string | null>(null)
   const [copied, setCopied] = React.useState(false)
   const [scale, setScale] = React.useState<number>(INITIAL_SCALE)
+  const panRef = React.useRef<HTMLDivElement | null>(null)
+  /** 拖拽平移起点快照；为 null 表示当前未在拖拽 */
+  const dragRef = React.useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    startScrollLeft: number
+    startScrollTop: number
+  } | null>(null)
+  const [isPanning, setIsPanning] = React.useState(false)
 
   const codeRef = React.useRef(code)
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -276,6 +286,37 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
   }, [])
   const handleZoomReset = React.useCallback(() => setScale(INITIAL_SCALE), [])
 
+  const handlePointerDown = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    // 只响应主键，且必须点在滚动容器上（头部按钮在容器外）
+    if (event.button !== 0 || !panRef.current) return
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startScrollLeft: panRef.current.scrollLeft,
+      startScrollTop: panRef.current.scrollTop,
+    }
+    setIsPanning(true)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }, [])
+
+  const handlePointerMove = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId || !panRef.current) return
+    panRef.current.scrollLeft = drag.startScrollLeft - (event.clientX - drag.startX)
+    panRef.current.scrollTop = drag.startScrollTop - (event.clientY - drag.startY)
+  }, [])
+
+  const handlePointerUp = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    dragRef.current = null
+    setIsPanning(false)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }, [])
+
   const handleCopy = React.useCallback(async () => {
     try {
       await (onCopy ? onCopy(code) : navigator.clipboard.writeText(code))
@@ -322,7 +363,15 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
             <code>{code}</code>
           </pre>
         ) : (
-          <div className="mermaid-block-scroll mermaid-dot-grid overflow-auto min-h-[180px]">
+          <div
+            ref={panRef}
+            className="mermaid-block-scroll mermaid-dot-grid overflow-auto min-h-[180px]"
+            style={{ cursor: isPanning ? 'grabbing' : 'grab', userSelect: 'none' }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+          >
             <div className="flex w-max min-w-full items-center justify-center p-4 min-h-[180px]">
               <div
                 className="mermaid-svg inline-block [&>svg]:block [&>svg]:h-auto"
