@@ -2949,3 +2949,13 @@ body {
 .vault-ink-mde .vault-mermaid-block .mermaid-block-wrapper {
   margin: 0;
 }
+
+/* Mermaid 图表容器点阵背景：颜色来自主题变量，深色主题降低圆点不透明度。 */
+.mermaid-dot-grid {
+  background-color: hsl(var(--background));
+  background-image: radial-gradient(hsl(var(--muted-foreground) / 0.28) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.dark .mermaid-dot-grid {
+  background-image: radial-gradient(hsl(var(--muted-foreground) / 0.22) 1px, transparent 1px);
+}

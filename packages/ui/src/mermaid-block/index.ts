@@ -5,3 +5,4 @@
  */
 
 export { MermaidBlock } from './MermaidBlock.tsx'
+export { beautifyMermaidSvg } from './MermaidBlock.tsx'

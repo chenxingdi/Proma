@@ -2,34 +2,34 @@ import { describe, expect, test } from 'bun:test'
 import { VISUALIZATION_PROMPT, buildSystemPrompt } from './agent-prompt-builder'
 
 describe('内联可视化提示词', () => {
-  test('Given 可视化提示词 When 读取 Then 包含互斥去重规则', () => {
-    expect(VISUALIZATION_PROMPT).toContain('互斥去重')
-    expect(VISUALIZATION_PROMPT).toContain('同一份数据或同一组信息只能可视化一次')
-    expect(VISUALIZATION_PROMPT).toContain('禁止用两种可视化重复表达')
+  test('Given 可视化提示词 When 读取 Then 只包含 mermaid 这一种主动可视化', () => {
+    expect(VISUALIZATION_PROMPT).toContain('mermaid')
+    expect(VISUALIZATION_PROMPT).toContain('只在表达关系时使用可视化')
+    expect(VISUALIZATION_PROMPT).toContain('不再主动输出 proma-chart 或 proma-table 图表/表格可视化')
+    expect(VISUALIZATION_PROMPT).not.toContain('用 \`proma-chart\` 代码块')
+    expect(VISUALIZATION_PROMPT).not.toContain('用 \`proma-table\` 代码块')
   })
 
-  test('Given 同一份数据既适合图表又适合表格 When 读取规则 Then 要求二选一而非同时输出', () => {
-    expect(VISUALIZATION_PROMPT).toContain('按用户意图只选一种')
-    expect(VISUALIZATION_PROMPT).toContain('不要再附一张 proma-table')
-    expect(VISUALIZATION_PROMPT).toContain('不要再附一张 proma-chart')
+  test('Given 数值或结构化数据 When 读取规则 Then 改用普通 markdown 表格或文字', () => {
+    expect(VISUALIZATION_PROMPT).toContain('用普通 markdown 表格或文字')
+    expect(VISUALIZATION_PROMPT).toContain('不要包装成自定义代码块')
   })
 
-  test('Given 流程信息已画 mermaid When 读取规则 Then 不再用表格重复列步骤', () => {
-    expect(VISUALIZATION_PROMPT).toContain('画了 mermaid，就不要再用表格把同样的步骤列一遍')
+  test('Given 关系表达 When 读取规则 Then 保留关系场景与决策规则', () => {
+    expect(VISUALIZATION_PROMPT).toContain('流程、时序、状态转换、架构、依赖、组织关系、思维导图')
+    expect(VISUALIZATION_PROMPT).toContain('决策规则')
+    expect(VISUALIZATION_PROMPT).toContain('组成关系')
+  })
+
+  test('Given 数据来源 When 读取规则 Then 仍要求不编造数值', () => {
+    expect(VISUALIZATION_PROMPT).toContain('数据必须来自可靠来源，不要编造数值')
   })
 
   test('Given 互斥规则 When 读取 Then 宁可少一种也不重复表示', () => {
-    expect(VISUALIZATION_PROMPT).toContain('宁可少一种可视化，也不要对同一份内容重复表示')
-  })
-
-  test('Given 可视化提示词 When 读取 Then 仍保留三种标记与决策规则', () => {
-    expect(VISUALIZATION_PROMPT).toContain('mermaid')
-    expect(VISUALIZATION_PROMPT).toContain('proma-chart')
-    expect(VISUALIZATION_PROMPT).toContain('proma-table')
-    expect(VISUALIZATION_PROMPT).toContain('决策规则')
+    expect(VISUALIZATION_PROMPT).toContain('同一份信息只能表达一次')
+    expect(VISUALIZATION_PROMPT).toContain('宁可少一种表示，也不要重复表达同一份信息')
   })
 })
-
 describe('地理数据路由提示词', () => {
   const baseContext = {
     sessionId: 'test-session',

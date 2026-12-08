@@ -44,6 +44,96 @@ function getThemeOptions(themes: Record<string, DiagramColors>): RenderOptions {
   return colors ? { ...colors } : {}
 }
 
+interface BranchPalette {
+  fill: string
+  stroke: string
+  text: string
+}
+
+/** 柔和的分支配色：紫、蓝、绿、黄。深色主题用深填充和亮文字保持对比。 */
+const LIGHT_BRANCH_PALETTES: readonly BranchPalette[] = [
+  { fill: '#EDE9FE', stroke: '#A78BFA', text: '#4C1D95' },
+  { fill: '#DBEAFE', stroke: '#60A5FA', text: '#1E3A8A' },
+  { fill: '#DCFCE7', stroke: '#4ADE80', text: '#14532D' },
+  { fill: '#FEF3C7', stroke: '#FBBF24', text: '#78350F' },
+]
+
+const DARK_BRANCH_PALETTES: readonly BranchPalette[] = [
+  { fill: '#312E81', stroke: '#A78BFA', text: '#EDE9FE' },
+  { fill: '#1E3A8A', stroke: '#60A5FA', text: '#DBEAFE' },
+  { fill: '#14532D', stroke: '#4ADE80', text: '#DCFCE7' },
+  { fill: '#78350F', stroke: '#FBBF24', text: '#FEF3C7' },
+]
+
+/** 同一节点始终得到同一组颜色；label 优先，id 兜底。 */
+function paletteIndex(label: string, id: string): number {
+  const key = label || id
+  let hash = 0
+  for (let index = 0; index < key.length; index++) {
+    hash = (hash * 31 + key.charCodeAt(index)) | 0
+  }
+  return Math.abs(hash) % LIGHT_BRANCH_PALETTES.length
+}
+
+/** 把折线的拐角替换为二次贝塞尔平滑段，保留原有属性与箭头。 */
+function curveEdgePoints(points: string): string {
+  const vertices = points
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map(Number)
+  if (vertices.length < 4 || vertices.length % 2 !== 0) return ''
+
+  const segments: string[] = [`M ${vertices[0]} ${vertices[1]}`]
+  for (let index = 2; index < vertices.length; index += 2) {
+    const currentX = vertices[index]
+    const currentY = vertices[index + 1]
+    const nextX = vertices[index + 2]
+    const nextY = vertices[index + 3]
+    if (currentX === undefined || currentY === undefined) break
+    if (nextX === undefined || nextY === undefined) {
+      segments.push(`L ${currentX} ${currentY}`)
+    } else {
+      segments.push(`Q ${currentX} ${currentY} ${(currentX + nextX) / 2} ${(currentY + nextY) / 2}`)
+    }
+  }
+  return segments.join(' ')
+}
+
+/** 对 beautiful-mermaid 的 SVG 做最小后处理：圆角节点、平滑连线、分支配色。 */
+export function beautifyMermaidSvg(svg: string, dark: boolean): string {
+  const palettes = dark ? DARK_BRANCH_PALETTES : LIGHT_BRANCH_PALETTES
+  // 让 SVG 背景透明，露出容器的点阵背景。
+  const transparent = svg.replace(/(<svg\b[^>]*\bstyle="[^"]*?)background:var\(--bg\)/, '$1background:transparent')
+  return transparent
+    .replace(/<polyline\b([^>]*)\bpoints="([^"]+)"([^>]*)\/>/g, (match, before: string, points: string, after: string) => {
+      const curve = curveEdgePoints(points)
+      return curve ? `<path${before} d="${curve}"${after}/>` : match
+    })
+    .replace(/<g class="node"([^>]*)>([\s\S]*?)<\/g>/g, (group, attributes: string, inner: string) => {
+      const label = attributes.match(/data-label="([^"]*)"/)?.[1] ?? ''
+      const id = attributes.match(/data-id="([^"]*)"/)?.[1] ?? ''
+      const palette = palettes[paletteIndex(label, id)]
+      if (!palette) return group
+      const tintedInner = inner
+        .replace(/<rect\b([^>]*?)\/?>/g, (rect, rectAttributes: string) => {
+          const attributes = rectAttributes
+            .replace(/\s+\b(?:rx|ry)="[^"]*"/g, '') + ` rx="10" ry="10"`
+          const styled = attributes
+            .replace(/\bfill="[^"]*"/, `fill="${palette.fill}"`)
+            .replace(/\bstroke="[^"]*"/, `stroke="${palette.stroke}"`)
+          return `<rect${styled}/>`
+        })
+        .replace(/<polygon\b([^>]*?)\/?>/g, (polygon, polygonAttributes: string) => {
+          const styled = polygonAttributes
+            .replace(/\bfill="[^"]*"/, `fill="${palette.fill}"`)
+            .replace(/\bstroke="[^"]*"/, `stroke="${palette.stroke}"`)
+          return `<polygon${styled}/>`
+        })
+        .replace(/(<text\b[^>]*\bfill=")[^"]*(")/g, `$1${palette.text}$2`)
+      return `<g class="node"${attributes}>${tintedInner}</g>`
+    })
+}
+
 function isUsableSvg(svg: unknown): svg is string {
   if (typeof svg !== 'string' || !svg.includes('<svg')) return false
   if (/(?:^|[^a-z])(?:NaN|Infinity|-Infinity)(?:[^a-z]|$)/i.test(svg)) return false
@@ -84,7 +174,7 @@ async function renderMermaidSvg(code: string): Promise<string> {
   try {
     const { renderMermaidSVGAsync, THEMES } = await import('beautiful-mermaid')
     const svg = await renderMermaidSVGAsync(code, getThemeOptions(THEMES))
-    if (isUsableSvg(svg)) return svg
+    if (isUsableSvg(svg)) return beautifyMermaidSvg(svg, isDarkMode())
   } catch {
     // beautiful-mermaid 只覆盖部分图型，不支持时交给官方 mermaid 兜底。
   }
@@ -232,7 +322,7 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
             <code>{code}</code>
           </pre>
         ) : (
-          <div className="mermaid-block-scroll bg-background overflow-auto min-h-[180px]">
+          <div className="mermaid-block-scroll mermaid-dot-grid overflow-auto min-h-[180px]">
             <div className="flex w-max min-w-full items-center justify-start p-4 min-h-[180px]">
               <div
                 className="mermaid-svg inline-block [&>svg]:block [&>svg]:h-auto"
