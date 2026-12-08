@@ -215,6 +215,14 @@ const zoomOutPath = (
     <line x1="8" y1="11" x2="14" y2="11" />
   </>
 )
+const fitIconPath = (
+  <>
+    <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+    <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+    <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
+    <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+  </>
+)
 
 // ===== 主组件 =====
 
@@ -286,6 +294,19 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
   }, [])
   const handleZoomReset = React.useCallback(() => setScale(INITIAL_SCALE), [])
 
+  /** 一键缩放到刚好完整显示图宽，省去反复点缩小。 */
+  const handleFit = React.useCallback(() => {
+    const container = panRef.current
+    if (!container) return
+    const svg = container.querySelector('svg')
+    const naturalWidth = svg?.viewBox.baseVal.width
+    if (!naturalWidth) return
+    const available = container.clientWidth - 32
+    setScale(clamp(available / naturalWidth, ZOOM_MIN, ZOOM_MAX))
+    container.scrollLeft = 0
+    container.scrollTop = 0
+  }, [])
+
   const handlePointerDown = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     // 只响应主键，且必须点在滚动容器上（头部按钮在容器外）
     if (event.button !== 0 || !panRef.current) return
@@ -337,6 +358,9 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
         <div className="flex items-center gap-1">
           {renderedSvg && (
             <div className="flex items-center gap-0.5 mr-2">
+              <button type="button" onClick={handleFit} className="p-0.5 rounded hover:bg-foreground/10 transition-colors" title="适应宽度">
+                <svg {...ICON_ATTRS}>{fitIconPath}</svg>
+              </button>
               <button type="button" onClick={handleZoomOut} className="p-0.5 rounded hover:bg-foreground/10 transition-colors" title="缩小">
                 <svg {...ICON_ATTRS}>{zoomOutPath}</svg>
               </button>
@@ -372,9 +396,9 @@ export function MermaidBlock({ code, onCopy }: MermaidBlockProps): React.ReactEl
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
           >
-            <div className="flex w-max min-w-full items-center justify-center p-4 min-h-[180px]">
+            <div className="flex w-max min-w-full items-center p-4 min-h-[180px]">
               <div
-                className="mermaid-svg inline-block [&>svg]:block [&>svg]:h-auto"
+                className="mermaid-svg mx-auto inline-block [&>svg]:block [&>svg]:h-auto"
                 style={{ zoom: scale }}
                 dangerouslySetInnerHTML={{ __html: renderedSvg }}
               />
