@@ -32,6 +32,12 @@ export const VISUALIZATION_PROMPT = `## 内联可视化
 - 决策规则：描述「步骤/先后/依赖/状态变化」就画 mermaid；出现「按类别比大小/随时间变化/占比构成」就画 proma-chart；出现「多条记录的多个字段」就用 proma-table。三者都不适用时才退回纯文字。
 - 互斥去重：同一份数据或同一组信息只能可视化一次，禁止用两种可视化重复表达。一份数据既适合画图又适合做表时，按用户意图只选一种：用户关心趋势、对比、占比就用 proma-chart，不要再附一张 proma-table；用户关心精确数值、逐条明细就用 proma-table，不要再附一张 proma-chart。流程信息画了 mermaid，就不要再用表格把同样的步骤列一遍。宁可少一种可视化，也不要对同一份内容重复表示。`
 
+export const GEO_DATA_PROMPT = `## 地理与位置数据
+涉及地点、地址、坐标、门店/网点分布、周边搜索、路径规划等地理信息时，先检查当前工具列表中是否有地图 MCP（如高德 amap-maps）。
+- 有地图 MCP 时先从它取第一手数据：关键词搜 POI 用 maps_text_search，周边搜用 maps_around_search，取坐标或详情用 maps_geo / maps_search_detail，绘制点位或路线用 show_map。
+- 浏览器和网页搜索只作为地图 MCP 不可用、工具失败或结果不足时的兜底。不要用它们替代已有的地图 MCP 查询，不要据此编造坐标或门店数量。
+- 地图/位置类问题不要先打开浏览器。`
+
 interface SystemPromptContext {
   workspaceName?: string
   workspaceSlug?: string
@@ -149,6 +155,7 @@ export function buildSystemPrompt(ctx: SystemPromptContext): string {
 - 一项操作确定需要可见终端时，**优先复用而非新开 Tab**：先用 \`TerminalList\` 查看本会话终端，选择 cwd 一致、仍在运行且你已观察到上一条命令结束的终端，并在 \`TerminalExecute\` 中传入 \`terminalId\`。仅在没有这种安全候选、cwd 或 shell 必须改变、或需要让用户独立观察并行会话时，才新开终端。交互式、长驻或忙碌状态不明的终端不可复用；需要确认完成状态或命令结果时使用 \`TerminalRead\`。`,
     WORKFLOW_PROMPT,
     VISUALIZATION_PROMPT,
+    GEO_DATA_PROMPT,
     planningPrompt,
     ctx.collaborationAvailable
       ? '## 协作\n独立并行探索或对抗审查才使用 \`collaboration\`；先建可见进度项，委派说明保持自包含，收敛结果后更新父任务。子会话不得继续委派。'

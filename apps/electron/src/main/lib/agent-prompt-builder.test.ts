@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { VISUALIZATION_PROMPT } from './agent-prompt-builder'
+import { VISUALIZATION_PROMPT, buildSystemPrompt } from './agent-prompt-builder'
 
 describe('内联可视化提示词', () => {
   test('Given 可视化提示词 When 读取 Then 包含互斥去重规则', () => {
@@ -27,5 +27,23 @@ describe('内联可视化提示词', () => {
     expect(VISUALIZATION_PROMPT).toContain('proma-chart')
     expect(VISUALIZATION_PROMPT).toContain('proma-table')
     expect(VISUALIZATION_PROMPT).toContain('决策规则')
+  })
+})
+
+describe('地理数据路由提示词', () => {
+  const baseContext = {
+    sessionId: 'test-session',
+    permissionMode: 'bypassPermissions' as const,
+    productivityTools: {} as Parameters<typeof buildSystemPrompt>[0]['productivityTools'],
+  }
+
+  test('Given 地图 MCP 查询 When 构建系统提示词 Then 要求优先用高德 MCP 而不是浏览器', () => {
+    const prompt = buildSystemPrompt(baseContext)
+    expect(prompt).toContain('## 地理与位置数据')
+    expect(prompt).toContain('先检查当前工具列表中是否有地图 MCP')
+    expect(prompt).toContain('maps_text_search')
+    expect(prompt).toContain('maps_around_search')
+    expect(prompt).toContain('浏览器和网页搜索只作为地图 MCP 不可用、工具失败或结果不足时的兜底')
+    expect(prompt).toContain('地图/位置类问题不要先打开浏览器')
   })
 })
