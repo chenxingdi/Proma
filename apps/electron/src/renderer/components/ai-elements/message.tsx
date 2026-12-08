@@ -37,7 +37,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { LoadingIndicator } from '@/components/ui/loading-indicator'
-import { CodeBlock, MermaidBlock } from '@proma/ui'
+import { ChartBlock, CodeBlock, MermaidBlock, TableBlock } from '@proma/ui'
+import { codeBlockLanguage, INLINE_CHART_LANGUAGE, INLINE_TABLE_LANGUAGE, parseInlineChart, parseInlineTable } from '@/lib/inline-display'
 import { detectLanguage } from '@proma/core'
 import { FilePathChip, ResolvableFilePathChip, isAbsoluteFilePath, isImageFilePath, isLocalFileReference, isRelativeFilePath } from './file-path-chip'
 import { buildAgentHistoryQuoteLabel, parseAgentHistoryQuoteMention } from '@/lib/quoted-selection'
@@ -680,13 +681,24 @@ const MarkdownPre = React.memo(function MarkdownPre({
     const codeProps = codeChild.props as { className?: string; children?: React.ReactNode }
     const className = codeProps.className ?? ''
     const hasExplicitLang = /\blanguage-\S+/.test(className)
+    const inlineRawCode = extractText(codeProps.children).replace(/\r\n?/g, '\n').replace(/\n$/, '')
+    const inlineLanguage = codeBlockLanguage(className)
+
+    // 正文内嵌可视化：只在语言标记精确匹配时接管，JSON/数据非法则回退普通代码块。
+    if (inlineLanguage === INLINE_CHART_LANGUAGE) {
+      const chartData = parseInlineChart(inlineRawCode)
+      if (chartData) return <ChartBlock data={chartData} />
+    }
+    if (inlineLanguage === INLINE_TABLE_LANGUAGE) {
+      const tableData = parseInlineTable(inlineRawCode)
+      if (tableData) return <TableBlock data={tableData} />
+    }
 
     // 先用共享 mermaid 识别（覆盖 language-mermaid/mmd 以及未标语言但内容像 Mermaid 的情况）
     if (shouldInspectMermaidCodeBlock(className)) {
       // normalize Windows/legacy-Mac line endings before feeding to Mermaid parser
-      const mermaidCode = extractText(codeProps.children).replace(/\r\n?/g, '\n').replace(/\n$/, '')
-      if (shouldRenderMermaidCodeBlock(className, mermaidCode)) {
-        return <MermaidBlock code={mermaidCode} onCopy={copyTextToClipboard} />
+      if (shouldRenderMermaidCodeBlock(className, inlineRawCode)) {
+        return <MermaidBlock code={inlineRawCode} onCopy={copyTextToClipboard} />
       }
     }
 

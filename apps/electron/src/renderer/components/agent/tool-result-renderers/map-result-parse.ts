@@ -1,5 +1,7 @@
 /** 地图工具结果解析 */
 
+import type { MapData, MapDataMarker, MapDataRoute, PromaDisplayEnvelope } from './display-envelope'
+
 export interface MapMarker {
   name: string
   lat: number
@@ -67,6 +69,82 @@ export function parsePolyline(text: string): Array<{ lat: number; lng: number }>
   return points.length >= 2 ? points : null
 }
 
+/**
+ * 把旧 proma-map 协议或新 proma-display/kind:map 信封转换成内部 MapPayload。
+ * 两种外壳下的 data 形状一致，因此共用同一套字段校验。
+ *
+ * 返回 null 表示输入不是受支持的地图协议；调用方回退默认渲染器。
+ */
+export function toMapDisplayEnvelope(raw: string): PromaDisplayEnvelope | null {
+  let value = tryParseJson(raw)
+  if (Array.isArray(value)) {
+    const text = value
+      .map((item) => (isRecord(item) && typeof item.text === 'string' ? item.text : ''))
+      .join('')
+    value = tryParseJson(text)
+  }
+  if (!isRecord(value)) return null
+
+  // 新协议：type='proma-display', kind='map'
+  if (value.type === 'proma-display' && value.kind === 'map') {
+    return {
+      type: 'proma-display',
+      version: 1,
+      kind: 'map',
+      ...(typeof value.title === 'string' ? { title: value.title } : {}),
+      data: value.data,
+    }
+  }
+
+  // 旧协议：type='proma-map'，其余字段即 data
+  if (value.type === 'proma-map') {
+    const { type: _type, title, ...data } = value
+    void _type
+    void title
+    return {
+      type: 'proma-display',
+      version: 1,
+      kind: 'map',
+      ...(typeof title === 'string' ? { title } : {}),
+      data,
+    }
+  }
+
+  return null
+}
+
+/** 把内部 MapPayload 转成新显示信封，便于工具输出统一协议。 */
+export function mapPayloadToEnvelope(payload: MapPayload): PromaDisplayEnvelope {
+  const data: MapData = {
+    crs: payload.crs,
+    markers: payload.markers.map((m): MapDataMarker => ({
+      name: m.name,
+      lat: m.lat,
+      lng: m.lng,
+      ...(m.note !== undefined ? { note: m.note } : {}),
+      ...(m.crs !== undefined ? { crs: m.crs } : {}),
+    })),
+    ...(payload.route
+      ? {
+          route: {
+            polyline: payload.route.polyline,
+            ...(payload.route.crs !== undefined ? { crs: payload.route.crs } : {}),
+            ...(payload.route.distance !== undefined ? { distance: payload.route.distance } : {}),
+            ...(payload.route.duration !== undefined ? { duration: payload.route.duration } : {}),
+            ...(payload.route.mode !== undefined ? { mode: payload.route.mode } : {}),
+          } satisfies MapDataRoute,
+        }
+      : {}),
+  }
+  return {
+    type: 'proma-display',
+    version: 1,
+    kind: 'map',
+    ...(payload.title !== undefined ? { title: payload.title } : {}),
+    data,
+  }
+}
+
 /** 解析工具结果，失败返回 null（调用方回退到默认渲染器） */
 export function parseMapResult(raw: string): MapPayload | null {
   let value = tryParseJson(raw)
@@ -79,10 +157,22 @@ export function parseMapResult(raw: string): MapPayload | null {
     value = tryParseJson(text)
   }
 
-  if (!isRecord(value) || value.type !== 'proma-map' || !Array.isArray(value.markers)) return null
+  // 兼容旧 proma-map 外壳与新 proma-display/kind:map 信封：两者 data 形状一致
+  if (!isRecord(value)) return null
+  let data: Record<string, unknown>
+  let envelopeTitle: string | undefined
+  if (value.type === 'proma-display' && value.kind === 'map' && isRecord(value.data)) {
+    data = value.data
+    if (typeof value.title === 'string') envelopeTitle = value.title
+  } else if (value.type === 'proma-map') {
+    data = value
+  } else {
+    return null
+  }
+  if (!Array.isArray(data.markers)) return null
 
   const markers: MapMarker[] = []
-  for (const item of value.markers.slice(0, MAX_MARKERS)) {
+  for (const item of data.markers.slice(0, MAX_MARKERS)) {
     if (!isRecord(item)) continue
     const { name, lat, lng, note } = item
     const markerCrs = item.crs === 'wgs84' || item.crs === 'gcj02' ? item.crs : undefined
@@ -97,27 +187,27 @@ export function parseMapResult(raw: string): MapPayload | null {
   }
   if (markers.length === 0) return null
 
-  const crs: MapCrs = value.crs === 'wgs84' ? 'wgs84' : 'gcj02'
+  const crs: MapCrs = data.crs === 'wgs84' ? 'wgs84' : 'gcj02'
 
   // 路线折线：只有格式合法时才保留，非法则退化为纯标记点地图
   let route: MapRoute | undefined
-  if (isRecord(value.route) && typeof value.route.polyline === 'string') {
-    if (parsePolyline(value.route.polyline)) {
-      const routeCrs = value.route.crs === 'wgs84' || value.route.crs === 'gcj02' ? value.route.crs : undefined
+  if (isRecord(data.route) && typeof data.route.polyline === 'string') {
+    if (parsePolyline(data.route.polyline)) {
+      const routeCrs = data.route.crs === 'wgs84' || data.route.crs === 'gcj02' ? data.route.crs : undefined
       route = {
-        polyline: value.route.polyline,
+        polyline: data.route.polyline,
         ...(routeCrs ? { crs: routeCrs } : {}),
-        ...(typeof value.route.distance === 'number' && Number.isFinite(value.route.distance) ? { distance: value.route.distance } : {}),
-        ...(typeof value.route.duration === 'number' && Number.isFinite(value.route.duration) ? { duration: value.route.duration } : {}),
-        ...(value.route.mode === 'driving' || value.route.mode === 'walking' || value.route.mode === 'bicycling'
-          ? { mode: value.route.mode as MapRoute['mode'] }
+        ...(typeof data.route.distance === 'number' && Number.isFinite(data.route.distance) ? { distance: data.route.distance } : {}),
+        ...(typeof data.route.duration === 'number' && Number.isFinite(data.route.duration) ? { duration: data.route.duration } : {}),
+        ...(data.route.mode === 'driving' || data.route.mode === 'walking' || data.route.mode === 'bicycling'
+          ? { mode: data.route.mode as MapRoute['mode'] }
           : {}),
       }
     }
   }
 
   return {
-    ...(typeof value.title === 'string' ? { title: value.title } : {}),
+    ...(typeof data.title === 'string' ? { title: data.title } : envelopeTitle ? { title: envelopeTitle } : {}),
     crs, markers,
     ...(route ? { route } : {}),
   }

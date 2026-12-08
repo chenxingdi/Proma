@@ -243,11 +243,16 @@ server.registerTool(
       content: [{
         type: 'text' as const,
         text: JSON.stringify({
-          type: 'proma-map',
+          // 新通用显示层协议：kind: 'map'；旧 proma-map 仍被渲染端识别以兼容历史会话
+          type: 'proma-display',
+          version: 1,
+          kind: 'map',
           title,
-          crs,
-          markers,
-          ...(routePayload ? { route: routePayload } : {}),
+          data: {
+            crs,
+            markers,
+            ...(routePayload ? { route: routePayload } : {}),
+          },
         }),
       }],
     }
