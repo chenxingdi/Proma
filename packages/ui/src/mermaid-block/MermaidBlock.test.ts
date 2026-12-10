@@ -14,6 +14,14 @@ const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200
 </g>
 </svg>`
 
+const SUBGRAPH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<g class="subgraph" data-id="group1" data-label="Group">
+  <rect x="0" y="0" width="120" height="160" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" />
+  <rect x="0" y="0" width="120" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" />
+  <text x="12" y="18" font-weight="bold" fill="var(--_text-sec)">Group</text>
+</g>
+</svg>`
+
 const LIGHT_FILLS = ['#EDE9FE', '#DBEAFE', '#DCFCE7', '#FEF3C7']
 const DARK_FILLS = ['#312E81', '#1E3A8A', '#14532D', '#78350F']
 
@@ -75,5 +83,17 @@ describe('Mermaid SVG 美化', () => {
     const result = beautifyMermaidSvg(svg, false)
     expect(result).toContain('background:transparent')
     expect(result).not.toContain('background:var(--bg)')
+  })
+
+  test('Given 分组框 When 美化 Then 外框和标题带带圆角并加粗边框', () => {
+    const result = beautifyMermaidSvg(SUBGRAPH_SVG, false)
+    const groupRects = result.match(/<g class="subgraph"[\s\S]*?<\/g>/)?.[0] ?? ''
+    const rects = groupRects.match(/<rect[^>]*>/g) ?? []
+    expect(rects).toHaveLength(2)
+    for (const rect of rects) {
+      expect(rect).toContain('rx="12"')
+      expect(rect).toContain('ry="12"')
+      expect(rect).toContain('stroke-width="2.5"')
+    }
   })
 })

@@ -33,6 +33,10 @@ const ZOOM_MIN = 0.25
 const ZOOM_MAX = 3
 const ZOOM_STEP = 0.15
 const INITIAL_SCALE = 1
+/** 固定渲染字体，保证中英文节点宽度可预测，布局稳定。 */
+const MERMAID_FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
+/** 加宽层间与同层间距，减少节点重叠并突出层级。 */
+const NODE_LAYOUT = { padding: 48, nodeSpacing: 40, layerSpacing: 72 } as const
 let mermaidRenderId = 0
 
 function isDarkMode(): boolean {
@@ -41,7 +45,13 @@ function isDarkMode(): boolean {
 
 function getThemeOptions(themes: Record<string, DiagramColors>): RenderOptions {
   const colors = isDarkMode() ? themes['github-dark'] : themes['github-light']
-  return colors ? { ...colors } : {}
+  const layout: RenderOptions = {
+    font: MERMAID_FONT,
+    padding: NODE_LAYOUT.padding,
+    nodeSpacing: NODE_LAYOUT.nodeSpacing,
+    layerSpacing: NODE_LAYOUT.layerSpacing,
+  }
+  return colors ? { ...colors, ...layout } : layout
 }
 
 interface BranchPalette {
@@ -99,12 +109,24 @@ function curveEdgePoints(points: string): string {
   return segments.join(' ')
 }
 
+/** 给 subgraph 外框与标题带加圆角并加粗，让层级边界更清楚。 */
+function roundSubgroups(svg: string): string {
+  return svg.replace(/<g class="subgraph"([^>]*)>([\s\S]*?)<\/g>/g, (group, attributes: string, inner: string) => {
+    const rounded = inner.replace(/<rect\b([^>]*?)\/?>/g, (rect, rectAttributes: string) => {
+      const styled = rectAttributes
+        .replace(/\s+\b(?:rx|ry)="[^"]*"/g, '') + ` rx="12" ry="12" stroke-width="2.5"`
+      return `<rect${styled}/>`
+    })
+    return `<g class="subgraph"${attributes}>${rounded}</g>`
+  })
+}
+
 /** 对 beautiful-mermaid 的 SVG 做最小后处理：圆角节点、平滑连线、分支配色。 */
 export function beautifyMermaidSvg(svg: string, dark: boolean): string {
   const palettes = dark ? DARK_BRANCH_PALETTES : LIGHT_BRANCH_PALETTES
   // 让 SVG 背景透明，露出容器的点阵背景。
   const transparent = svg.replace(/(<svg\b[^>]*\bstyle="[^"]*?)background:var\(--bg\)/, '$1background:transparent')
-  return transparent
+  return roundSubgroups(transparent)
     .replace(/<polyline\b([^>]*)\bpoints="([^"]+)"([^>]*)\/>/g, (match, before: string, points: string, after: string) => {
       const curve = curveEdgePoints(points)
       return curve ? `<path${before} d="${curve}"${after}/>` : match
@@ -153,6 +175,13 @@ async function renderWithOfficialMermaid(code: string): Promise<string> {
     // （后者会在页面底部残留一条孤立的 "Syntax error in text" bar）
     suppressErrorRendering: true,
     theme: dark ? 'dark' : 'default',
+    flowchart: {
+      htmlLabels: true,
+      nodeSpacing: NODE_LAYOUT.nodeSpacing,
+      rankSpacing: NODE_LAYOUT.layerSpacing,
+      curve: 'basis',
+      defaultRenderer: 'elk',
+    },
     themeVariables: {
       background: dark ? '#0f172a' : '#ffffff',
       mainBkg: dark ? '#1e293b' : '#f8fafc',
